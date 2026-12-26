@@ -15,14 +15,47 @@
 
 ## Picco への書き込み
 
-本家のサイトの書き込みページに Picco 用の手順があり、手元でビルドしたファイルも書き込めます。
+本家のサイトの書き込みページは Picco に対応しており、このフォークの bin ファイルも書き込めます。
 アプリの領域（`0xE0000` から始まる `ota_0`）だけを書き換え、ブートローダー、パーティションテーブル、純正の復旧領域は変更しません。
+純正のアプリは同じ領域にあるため、上書きされます。
 
-1. `pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を用意します。`firmware.factory.bin` は使いません。
-2. パソコンの Chrome または Edge で <https://crosspointreader.com/install> を開き、`BOOX Picco` を選びます。
-3. `Advanced options` の `Custom .bin` で `firmware.bin` を選びます。
-4. Picco を USB で接続します。純正ファームウェアが動いている場合は、電源ボタンと音量＋ボタンを同時に10秒以上押し、書き込みモードにします。
-5. `Flash` を押し、表示された一覧から端末を選びます。完了後、電源ボタンを長押しして再起動します。
+### 用意するもの
+
+- パソコン版の Chrome または Edge と、データ通信に対応した USB ケーブル
+- `firmware` ブランチの [firmware-picco-tategaki.bin](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/blob/firmware/firmware-picco-tategaki.bin)
+
+自分でビルドする場合だけ、`pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を使います。
+同じ場所にできる `firmware.factory.bin` は、アプリ以外の領域も含むため使いません。
+
+### 書き込みモードにする方法
+
+純正ファームウェアが動いている場合は、Picco を USB で接続し、電源ボタンと音量＋ボタンを同時に10秒以上押します。
+CrossPoint がすでに動いている場合、この操作は不要です。
+
+### 純正ファームウェアのバックアップ（任意）
+
+純正に戻す可能性がある場合は、最初の書き込みの前に行います。本家のサイトに Picco の純正ファームウェアはありません。
+
+1. Picco を書き込みモードにします。
+2. <https://crosspointreader.com/debug> の `Back up full flash` で `Save full flash` を押し、端末を選びます。約25分かかります。
+3. 保存された `flash.bin` が 16,777,216 バイトであることを確認します。Wi-Fi の設定などを含む可能性があるため、公開しないでください。
+
+同じページの復元機能 `Restore full flash` の選択肢に、Picco はありません（2026年12月時点）。
+
+### 書き込み
+
+1. <https://crosspointreader.com/install> を開き、`BOOX`、`BOOX Picco` の順に選びます。
+2. `Advanced options` を開き、`Custom .bin` を選びます。
+3. Picco を USB で接続し、必要であれば書き込みモードにします。
+4. 用意した bin ファイルを指定して `Flash` を押します。ブラウザの一覧から端末を選び、接続します。
+5. `Installation complete` と表示されるまで、ケーブルを抜かずに待ちます。
+6. 電源ボタンを長押しして再起動します。
+
+端末が一覧に出ない場合は、書き込みモードの操作をやり直し、別のケーブルや USB ポートも試してください。
+
+### タッチ操作が効かない場合
+
+新しい Picco の一部はタッチ用の部品が異なり、本家 v2.1.0 とこのフォークではタッチ操作が動きません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
 
 ## 仕組み
 
