@@ -19,7 +19,7 @@
 
 - EPUB の縦書き表示（フリガナ、縦中横、句読点と小書き仮名の位置調整、表、画像を含む）
 - 右から左へページを進める日本語・中国語の本の自動判定と、縦書き・横書きの手動切り替え
-- 縦書きに合わせたページ送りの向き、文字の選択、リンクのタップ
+- 縦書きに合わせた、タップとスワイプによるページ送りの向き、文字の選択、リンクのタップ
 - 行頭・行末禁則の対象文字の追加と、全角スペースで始まる段落の字下げの調整（横書きにも適用）
 
 このほかの機能は本家と同じです。[本家の README](../README.md) と[ユーザーガイド](../USER_GUIDE.md)を参照してください。
@@ -117,7 +117,7 @@ The image at the top of this page was made by running this fork's rendering code
 
 - Vertical EPUB pages, including furigana, upright one- and two-digit numbers (tate-chu-yoko), adjusted positions for punctuation and small kana, tables, and images
 - Automatic detection of Japanese and Chinese books that turn pages from right to left, with a manual switch between vertical and horizontal
-- Page-turn direction, text selection, and link taps that match vertical pages
+- Page-turn taps and swipes, text selection, and link taps that match vertical pages
 - More characters covered by the Japanese line-breaking rules, and no extra indent for paragraphs that start with an ideographic space (both also apply to horizontal text)
 
 Everything else is the same as upstream. See the [upstream README](../README.md) and the [User Guide](../USER_GUIDE.md).
