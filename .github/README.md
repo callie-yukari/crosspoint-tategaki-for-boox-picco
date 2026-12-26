@@ -36,7 +36,8 @@
 本家にない機能のうち、縦書きと日本語の文字組みに関係しないものは追加していません。
 本家の README も書き換えず、このファイルを別に置いています。
 
-仕組みの詳細、変更したファイル、本家の更新を取り込む手順は、[docs/vertical-writing.md](../docs/vertical-writing.md) にあります。
+詳しい仕様、その仕様にした理由、変更したファイルは、[縦書きの仕様と実装方法](../docs/vertical-writing-spec.md)にまとめています。
+本家の更新を取り込む手順は、[docs/vertical-writing.md](../docs/vertical-writing.md#本家の更新を取り込むとき) にあります。
 
 ## 使い方
 
@@ -83,7 +84,7 @@ pio run -e picco
 - 3桁以上の半角数字と半角の `!?` は、横に倒して表示します。
 - 縦書きでは、ドロップキャップと Focus Reading を使えません。
 
-すべての制限は [docs/vertical-writing.md](../docs/vertical-writing.md#制限) にあります。
+ほかの制限は[仕様書の「既知の制限」](../docs/vertical-writing-spec.md#既知の制限)にあります。
 
 ## 参考にしたリポジトリ
 
@@ -133,7 +134,7 @@ It has no separate layout engine for vertical text. It swaps the width and heigh
 
 Apart from vertical writing and Japanese typesetting, the fork adds no features of its own. It also leaves the upstream README unchanged and keeps this file separately.
 
-[docs/vertical-writing.md](../docs/vertical-writing.md) (in Japanese) explains how it works, which files changed, and how to merge upstream updates.
+The [specification and implementation notes](../docs/vertical-writing-spec.md#vertical-writing-specification-and-implementation) describe the behavior, the reasons for it, and the files that changed. Steps for merging upstream updates are in [docs/vertical-writing.md](../docs/vertical-writing.md) (in Japanese).
 
 ## Usage
 
@@ -178,6 +179,8 @@ pio run -e picco
 - Touch does not work on some newer Picco units, which use a different touch controller. Upstream v2.1.0 has the same problem ([Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)).
 - Half-width numbers of three or more digits and half-width `!?` are drawn sideways.
 - Drop caps and Focus Reading are not available on vertical pages.
+
+See [Known limitations](../docs/vertical-writing-spec.md#known-limitations) for the full list.
 
 ## Repositories this fork builds on
 
