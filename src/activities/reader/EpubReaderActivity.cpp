@@ -850,8 +850,9 @@ void EpubReaderActivity::loop() {
     pendingReadFolderMove = false;
   }
 
-  const auto touch =
-      ReaderUtils::detectTouchPageTurn(renderer, mappedInput, ReaderUtils::isRtlBookLanguage(epub->getLanguage()));
+  const bool vertical = isVerticalBook();
+  const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput,
+                                                      vertical || ReaderUtils::isRtlBookLanguage(epub->getLanguage()));
 
   if (showBookmarkMessage && (millis() - bookmarkMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
     showBookmarkMessage = false;
@@ -1120,7 +1121,7 @@ void EpubReaderActivity::loop() {
     }
   }
 
-  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
+  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, vertical);
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
   if (!prevTriggered && !nextTriggered) {
@@ -2522,9 +2523,21 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   }
 }
 
-int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int y) const {
+bool EpubReaderActivity::isVerticalBook() const {
+  return epub->isVertical(SETTINGS.readerRenderSpec(0, 0).writingMode);
+}
+
+int EpubReaderActivity::clippingAtPoint(const Page& page, int x, int y) const {
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  top += SETTINGS.screenMargin;
+  left += SETTINGS.screenMargin;
+  if (page.isVertical()) {
+    const int lineX = y;
+    y = renderer.getScreenWidth() - 1 - x;
+    x = lineX;
+  }
+  const VerticalPageScope verticalScope(renderer, page, left, top);
   const int fontId = SETTINGS.getReaderFontId();
   const uint32_t signature =
       readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
@@ -2542,8 +2555,7 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int
                                                  style, block->getBlockStyle().characterSpacing);
       if (width <= 0) continue;
       const uint16_t index = wordIndex++;
-      const Rect rect =
-          clippingWordRect(renderer, fontId, line, i, top + SETTINGS.screenMargin, left + SETTINGS.screenMargin, width);
+      const Rect rect = clippingWordRect(renderer, fontId, line, i, top, left, width);
       if (x < rect.x || x >= rect.x + rect.width || y < rect.y || y >= rect.y + rect.height) continue;
       const auto range = block->wordSourceRange(i);
       for (size_t j = 0; j < CLIPPINGS.clippingCount(); ++j) {
@@ -2556,8 +2568,8 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int
   return -1;
 }
 
-bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int fontId, const int orientedMarginTop,
-                                                const int orientedMarginLeft) const {
+bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int fontId, int orientedMarginTop,
+                                                int orientedMarginLeft) const {
   if (!section || !CLIPPINGS.hasClippings() || section->currentPage < 0 || section->currentPage >= section->pageCount) {
     return false;
   }
@@ -2568,6 +2580,7 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   }
   if (!chapterClippings) return false;
 
+  const VerticalPageScope verticalScope(renderer, page, orientedMarginLeft, orientedMarginTop);
   const auto started = millis();
   size_t highlightedWords = 0;
   const uint16_t currentPage = static_cast<uint16_t>(section->currentPage);
@@ -2685,7 +2698,7 @@ void EpubReaderActivity::renderStatusBar() const {
   }
 
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
-                    section ? section->isBuilding() : false);
+                    section ? section->isBuilding() : false, epub && isVerticalBook());
 }
 
 // ---------------------------------------------------------------------------

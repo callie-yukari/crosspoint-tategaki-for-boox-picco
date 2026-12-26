@@ -1,0 +1,58 @@
+# 縦書き（このフォークの独自機能）
+
+本家 [crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader) に、日本語の縦書き表示を追加したものです。
+機能の内容は [crosspoint-jp](https://github.com/zrn-ns/crosspoint-jp)（MIT、Copyright (c) 2025 Dave Allie）の縦書きを参考にしています。
+
+## 使い方
+
+`Settings > Reader > Writing Mode` で選びます。
+
+- **Auto**（初期値）: 右から左へページを進める日本語・中国語の本（OPF の `page-progression-direction="rtl"`）を縦書きにします。
+- **Horizontal** / **Vertical**: すべての本を横書き、または縦書きにします。
+
+縦書きの本では、画面の左側のタップと、左から右へのスワイプが「次のページ」になります。
+ページ送りボタンと傾きによる操作も前後が入れ替わり、進捗バーは右から左へ伸びます。
+
+## 仕組み
+
+縦書き専用の組版処理はありません。画面の幅と高さを入れ替えて本家の横書きの組版を行い、描画時に座標を右へ 90 度回転します。
+行分割、ルビ、表、罫線、括弧、長音記号、英文は、本家の処理をそのまま使います。
+次のものだけは、回転した座標の中で正立させます。
+
+- 漢字、仮名、全角英数字
+- 1～2桁の半角数字（縦中横）
+- 句読点（字面の右上へ移動）と小書き仮名（右上へ少し移動）
+- 画像
+
+| ファイル | 内容 |
+| --- | --- |
+| `lib/GfxRenderer/VerticalText.h`（新規） | 文字の分類 |
+| `lib/Epub/Epub/VerticalLayout.h`（新規） | 自動判定、CSS の辺の入れ替え、リンク座標の変換 |
+| `GfxRenderer::setVerticalText()`、`drawVerticalText()` | 座標の回転と正立文字の描画 |
+| `Page.h` の `VerticalPageScope` | ページ描画時の切り替え |
+| `ChapterHtmlSlimParser::setVertical()` | 組版領域の縦横の入れ替え |
+
+縦書き以外の変更は次の2点です。横書きにも適用されます。
+
+- 行頭・行末禁則の対象に、長音記号、小書き仮名、中黒などを追加
+- 段落が全角スペースで始まる場合は、字下げの設定を加えない
+
+## 本家の更新を取り込むとき
+
+1. 本家を `upstream` として登録し、`git fetch upstream --tags` を実行します。
+2. 作業用ブランチで、取り込みたいタグを `git merge` します。
+3. `SECTION_FILE_VERSION` と `BOOK_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
+   本家と番号が重ならないように、それぞれ 120 と 112 から始めています。
+4. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。
+
+## 制限
+
+- `Writing Mode` は、本を開いた画面の文字設定パネルからは変更できません。
+- 半角の `!?` や3桁以上の半角数字は、横に倒して表示します。
+- アラビア文字やインド系文字など、字形の合成が必要な文字は、横に倒して表示します。
+- 縦書きでは、ドロップキャップと Focus Reading を使いません。
+
+## `section.bin` と `book.bin` の追加項目
+
+- `section.bin`: ヘッダーに `writingMode`、各ページの先頭に `verticalWidth`（`u16`、0 は横書き）を追加
+- `book.bin`: メタデータの文字列の後に `pageProgressionRtl`（`bool`）を追加

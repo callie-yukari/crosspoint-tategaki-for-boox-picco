@@ -9,6 +9,7 @@
 
 #include <cctype>
 #include <string_view>
+#include <utility>
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
@@ -75,7 +76,8 @@ struct PageTurnResult {
   bool fromTilt;
 };
 
-inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
+// rtlBook: the page keys follow the screen, so the left one moves on.
+inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool rtlBook = false) {
   const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
@@ -84,13 +86,14 @@ inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
     if (usePress) return input.wasPressed(button);
     return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
   };
-  const bool prev = tiltPrev || (pageButtonTriggered(MappedInputManager::Button::PageBack) ||
-                                 pageButtonTriggered(frontButtons.previous));
+  bool prev = tiltPrev ||
+              (pageButtonTriggered(MappedInputManager::Button::PageBack) || pageButtonTriggered(frontButtons.previous));
   const bool powerTurn =
       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && input.wasPowerSingleClick();
-  const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext ||
-                    pageButtonTriggered(MappedInputManager::Button::PageForward) || powerTurn ||
-                    pageButtonTriggered(frontButtons.next);
+  bool next = tiltNext || pageButtonTriggered(MappedInputManager::Button::PageForward) ||
+              pageButtonTriggered(frontButtons.next);
+  if (rtlBook) std::swap(prev, next);
+  next = next || powerTurn || input.homeButtonAction() == HomeButtonAction::NextPage;
   return {prev, next, tiltPrev || tiltNext};
 }
 

@@ -19,6 +19,7 @@
 
 #include "Epub.h"
 #include "Epub/Page.h"
+#include "Epub/VerticalLayout.h"
 #include "Epub/VisibleTextUtils.h"
 #include "Epub/converters/ImageDecoderFactory.h"
 #include "Epub/converters/ImageDimsProbe.h"
@@ -487,6 +488,7 @@ void ChapterHtmlSlimParser::emitCurrentPage() {
     if (box.top >= 0) box.continued = true;
     box.top = box.bottom = -1;
   }
+  if (vertical && currentPage) verticalLayout::finishPage(*currentPage, viewportHeight);
   completePageFn(std::move(currentPage), xpathParagraphIndex, xpathListItemIndex, currentPageVisibleOffset);
   recentLineCount = 0;
   keepWithNextLines = 0;
@@ -639,7 +641,7 @@ void ChapterHtmlSlimParser::applyFirstLineStyle(const char* tagName, const std::
 
 void ChapterHtmlSlimParser::armFirstLetterDropCap(const char* tagName, const std::string& classAttr,
                                                   const char* idAttr) {
-  if (!cssParser || !cssParser->hasPseudoElementRules() || tableDepth > 0 || dropCap.length > 0) return;
+  if (!cssParser || !cssParser->hasPseudoElementRules() || tableDepth > 0 || dropCap.length > 0 || vertical) return;
   const auto elementDepth = static_cast<size_t>(depth);
   const CssStyle firstLetter =
       cssParser->resolveStyle(tagName, classAttr, idAttr, cssAncestors.data(),
@@ -1640,6 +1642,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       CssStyle inlineStyle = CssParser::parseInlineStyle(styleAttr);
       cssStyle.applyOver(inlineStyle);
     }
+    if (self->screenBoxSides) verticalLayout::turnBoxSides(cssStyle);
   }
 
   // Resolve explicit inheritance after the cascade, before this element changes the active style.
@@ -1954,7 +1957,12 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                 int displayWidth = 0;
                 int displayHeight = 0;
                 const float emSize = static_cast<float>(self->renderer.getFontAscenderSize(self->fontId));
-                const CssStyle& imgStyle = cssStyle;
+                CssStyle imgStyle = cssStyle;
+                if (self->vertical) {
+                  // The image stands upright, so along the line it takes its height.
+                  std::swap(dims.width, dims.height);
+                  verticalLayout::swapImageAxes(imgStyle);
+                }
                 const bool hasCssHeight = imgStyle.hasImageHeight();
                 const bool hasCssWidth = imgStyle.hasImageWidth();
 
@@ -2112,7 +2120,9 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                 self->currentPageNextY += imageMarginTop;
 
                 auto imageBlock =
-                    makeUniqueNoThrow<ImageBlock>(cachedImagePath, resolvedPath, displayWidth, displayHeight);
+                    self->vertical
+                        ? makeUniqueNoThrow<ImageBlock>(cachedImagePath, resolvedPath, displayHeight, displayWidth)
+                        : makeUniqueNoThrow<ImageBlock>(cachedImagePath, resolvedPath, displayWidth, displayHeight);
                 if (!imageBlock) {
                   LOG_ERR("EHP", "Failed to create ImageBlock");
                   self->layoutOom = true;
@@ -2467,7 +2477,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       self->inlineSize.open = true;
     }
     // A floated or oversized span opening a paragraph is a hand-made drop cap.
-    if (self->tableDepth == 0 && self->dropCap.length == 0 && self->dropCap.spanDepth < 0 &&
+    if (!self->vertical && self->tableDepth == 0 && self->dropCap.length == 0 && self->dropCap.spanDepth < 0 &&
         self->partWordBufferIndex == 0 && self->currentTextBlock && self->currentTextBlock->isEmpty()) {
       const uint8_t lines = dropCapLines(cssStyle);
       if (lines > 0) {

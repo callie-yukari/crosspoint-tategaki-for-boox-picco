@@ -864,7 +864,8 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
 
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
-                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated) {
+                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
+                              const bool rtlProgress) {
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
@@ -940,7 +941,8 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
       const int barLeft = std::max(orientedMarginLeft, intrusion + 1);
       const int barRight = renderer.getScreenWidth() - std::max(orientedMarginRight, intrusion + 1);
       const int barWidth = std::max(0, barRight - barLeft) * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
-      renderer.fillRect(barLeft, barY, barWidth, sb.progressBarHeightPx + edgeGap, true);
+      renderer.fillRect(rtlProgress ? barRight - barWidth : barLeft, barY, barWidth, sb.progressBarHeightPx + edgeGap,
+                        true);
     } else {
       const int barMarginLeft = fillMargin ? 0 : orientedMarginLeft;
       const int barMarginRight = fillMargin ? 0 : orientedMarginRight;
@@ -949,7 +951,8 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
                                paddingBottom + (fillMargin ? 1 : 0);
       const int barWidth = progressBarMaxWidth * progress / 100;
       const int barHeight = sb.progressBarHeightPx + (fillMargin ? orientedMarginBottom - 1 : 0);
-      renderer.fillRect(barMarginLeft, progressBarY, barWidth, barHeight, true);
+      renderer.fillRect(barMarginLeft + (rtlProgress ? progressBarMaxWidth - barWidth : 0), progressBarY, barWidth,
+                        barHeight, true);
     }
   }
 

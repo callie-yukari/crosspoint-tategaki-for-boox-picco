@@ -18,6 +18,20 @@ void renderFilteredPageElements(const std::vector<std::unique_ptr<PageElement>>&
   }
 }
 
+// Images stay upright on a vertical page: leave its turned frame while drawing them.
+template <typename Draw>
+void drawUpright(GfxRenderer& renderer, const ImageBlock& image, int x, int y, Draw&& draw) {
+  const auto mode = renderer.getVerticalText();
+  if (mode == GfxRenderer::VerticalText::Draw) {
+    const int screenX = renderer.getScreenHeight() - y - image.getWidth();
+    y = x;
+    x = screenX;
+    renderer.setVerticalText(GfxRenderer::VerticalText::Off);
+  }
+  draw(x, y);
+  renderer.setVerticalText(mode);
+}
+
 bool isBorderBox(const PageElement& element) { return element.getTag() == TAG_PageBorderBox; }
 
 void renderBoxBackgrounds(const std::vector<std::unique_ptr<PageElement>>& elements, GfxRenderer& renderer,
@@ -99,11 +113,13 @@ std::unique_ptr<PageLine> PageLine::deserialize(HalFile& file) {
 
 void PageImage::render(GfxRenderer& renderer, const int fontId, const int xOffset, const int yOffset) {
   // Images don't use fontId or text rendering
-  imageBlock->render(renderer, xPos + xOffset, yPos + yOffset);
+  drawUpright(renderer, *imageBlock, xPos + xOffset, yPos + yOffset,
+              [&](const int x, const int y) { imageBlock->render(renderer, x, y); });
 }
 
 void PageImage::renderPlaceholder(GfxRenderer& renderer, const int xOffset, const int yOffset) const {
-  imageBlock->renderPlaceholder(renderer, xPos + xOffset, yPos + yOffset);
+  drawUpright(renderer, *imageBlock, xPos + xOffset, yPos + yOffset,
+              [&](const int x, const int y) { imageBlock->renderPlaceholder(renderer, x, y); });
 }
 
 bool PageImage::serialize(HalFile& file) {
@@ -290,20 +306,22 @@ std::unique_ptr<PageBorderBox> PageBorderBox::deserialize(HalFile& file) {
 }
 
 // Backgrounds precede every border, including borders inside shaded containers.
-void Page::render(GfxRenderer& renderer, const int fontId, const int xOffset, const int yOffset) const {
+void Page::render(GfxRenderer& renderer, const int fontId, int xOffset, int yOffset) const {
+  const VerticalPageScope verticalScope(renderer, *this, xOffset, yOffset);
   renderBoxBackgrounds(elements, renderer, xOffset, yOffset);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset, isBorderBox);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset,
                              [](const PageElement& element) { return !isBorderBox(element); });
 }
 
-void Page::renderImages(GfxRenderer& renderer, const int fontId, const int xOffset, const int yOffset) const {
+void Page::renderImages(GfxRenderer& renderer, const int fontId, int xOffset, int yOffset) const {
+  const VerticalPageScope verticalScope(renderer, *this, xOffset, yOffset);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset,
                              [](const PageElement& element) { return element.getTag() == TAG_PageImage; });
 }
 
-void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, const int xOffset,
-                                       const int yOffset) const {
+void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, int xOffset, int yOffset) const {
+  const VerticalPageScope verticalScope(renderer, *this, xOffset, yOffset);
   renderBoxBackgrounds(elements, renderer, xOffset, yOffset);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset, isBorderBox);
   for (const auto& element : elements) {
@@ -317,6 +335,7 @@ void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, 
 }
 
 bool Page::serialize(HalFile& file) const {
+  serialization::writePod(file, verticalWidth);
   const uint16_t count = elements.size();
   serialization::writePod(file, count);
 
@@ -365,6 +384,7 @@ std::unique_ptr<Page> Page::deserialize(HalFile& file) {
     return nullptr;
   }
 
+  serialization::readPod(file, page->verticalWidth);
   uint16_t count;
   serialization::readPod(file, count);
 

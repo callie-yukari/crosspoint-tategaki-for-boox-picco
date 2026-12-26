@@ -67,6 +67,8 @@ class ClipSelectionActivity final : public Activity {
   bool extractWords();
   size_t pageCount() const { return borrowedPages.empty() ? pages.size() : borrowedPages.size(); }
   const Page& pageAt(size_t index) const { return *(borrowedPages.empty() ? pages[index] : borrowedPages[index]); }
+  // The dictionary's own pages are always horizontal, so one page answers for all.
+  bool isVertical() const { return pageCount() > 0 && pageAt(0).isVertical(); }
   bool isLookup() const { return mode != Mode::Clip; }
   int firstAction() const { return lookupAvailable ? 0 : 1; }
   int actionCount() const { return mode == Mode::DefinitionLookup ? 1 : 3 - firstAction(); }

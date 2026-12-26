@@ -17,6 +17,7 @@ class BookMetadataCache {
     std::string language;
     std::string coverItemHref;
     std::string textReferenceHref;
+    bool pageProgressionRtl = false;
   };
 
   struct SpineEntry {

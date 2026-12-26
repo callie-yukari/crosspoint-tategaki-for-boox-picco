@@ -95,7 +95,8 @@ void ClipSelectionActivity::onEnter() {
     if (word.pageOffset != 0) break;
     firstPageRows = std::max<uint16_t>(firstPageRows, static_cast<uint16_t>(word.row + 1));
   }
-  const int middle = closestInRow(firstPageRows / 2, renderer.getScreenWidth() / 2);
+  const int middle =
+      closestInRow(firstPageRows / 2, (isVertical() ? renderer.getScreenHeight() : renderer.getScreenWidth()) / 2);
   if (middle >= 0) selected = middle;
   if (initialSelection.valid) {
     for (size_t i = 0; i < wordCount; ++i) {
@@ -161,6 +162,9 @@ bool ClipSelectionActivity::extractWords() {
 
   for (size_t pageOffset = 0; pageOffset < pageCount(); ++pageOffset) {
     uint16_t pageWordIndex = 0;
+    int marginLeft = this->marginLeft;
+    int marginTop = this->marginTop;
+    const VerticalPageScope verticalScope(renderer, pageAt(pageOffset), marginLeft, marginTop);
     for (const auto& element : pageAt(pageOffset).elements) {
       if (element->getTag() != TAG_PageLine) continue;
       const auto& line = static_cast<const PageLine&>(*element);
@@ -207,6 +211,13 @@ bool ClipSelectionActivity::extractWords() {
         word.y = static_cast<int16_t>(marginTop + line.yPos + rubyShift + block->wordYOffset(renderer, fontId, i));
         word.width = static_cast<int16_t>(width);
         word.height = static_cast<int16_t>(renderer.getLineHeight(wordFont));
+        if (isVertical()) {
+          // From the turned frame to the screen.
+          const int16_t lineStart = word.x;
+          word.x = static_cast<int16_t>(renderer.getScreenHeight() - word.y - word.height);
+          word.y = lineStart;
+          std::swap(word.width, word.height);
+        }
         word.row = rowCount;
         word.pageOffset = static_cast<uint8_t>(pageOffset);
         word.pageWordIndex = pageWordIndex++;
@@ -255,7 +266,8 @@ int ClipSelectionActivity::closestInRow(const uint16_t row, const int centerX) c
   int bestDistance = INT_MAX;
   for (int i = 0; i < static_cast<int>(wordCount); ++i) {
     if (words[i].row != row) continue;
-    const int distance = std::abs(words[i].x + words[i].width / 2 - centerX);
+    const int distance =
+        std::abs((isVertical() ? words[i].y + words[i].height / 2 : words[i].x + words[i].width / 2) - centerX);
     if (distance < bestDistance) {
       bestDistance = distance;
       best = i;
@@ -285,7 +297,10 @@ int ClipSelectionActivity::dragWordAt(const int x, int y) const {
     const WordBox& word = words[i];
     if (word.pageOffset != currentPageOffset) continue;
     const Rect candidate{word.x, word.y, word.width, word.height};
-    if (best < 0 || selectionGeometry::nearerWord(candidate, nearest, x, y)) {
+    const bool nearer = isVertical() ? selectionGeometry::nearerWord(selectionGeometry::transposed(candidate),
+                                                                     selectionGeometry::transposed(nearest), y, x)
+                                     : selectionGeometry::nearerWord(candidate, nearest, x, y);
+    if (best < 0 || nearer) {
       nearest = candidate;
       best = i;
     }
@@ -301,7 +316,7 @@ bool ClipSelectionActivity::selectionContains(const int x, const int y) const {
     if (word.pageOffset != currentPageOffset) continue;
     int left = word.x;
     int right = word.x + word.width;
-    if (previous && previous->row == word.row) {
+    if (previous && previous->row == word.row && !isVertical()) {
       left = std::min(left, static_cast<int>(previous->x));
       right = std::max(right, previous->x + previous->width);
     }
@@ -336,7 +351,9 @@ bool ClipSelectionActivity::isWithinCurrentPageEndDwellSlop(const int x, const i
 void ClipSelectionActivity::moveVertical(const int direction) {
   const int targetRow = static_cast<int>(words[selected].row) + direction;
   if (targetRow < 0 || targetRow >= rowCount) return;
-  const int next = closestInRow(static_cast<uint16_t>(targetRow), words[selected].x + words[selected].width / 2);
+  const WordBox& from = words[selected];
+  const int next =
+      closestInRow(static_cast<uint16_t>(targetRow), isVertical() ? from.y + from.height / 2 : from.x + from.width / 2);
   if (next >= 0 && next != selected) {
     selectIndex(next);
   }
@@ -634,14 +651,19 @@ bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
     return true;
   }
 
-  const int next =
-      selectionGeometry::horizontalIndex(selected, static_cast<int>(wordCount), buttons & Input::INPUT_LEFT,
-                                         buttons & Input::INPUT_RIGHT, words[selected].isRtl);
+  // In vertical text the reading direction is down, and the next line is to the left.
+  const bool vertical = isVertical();
+  const uint8_t previousWord = vertical ? Input::INPUT_UP : Input::INPUT_LEFT;
+  const uint8_t nextWord = vertical ? Input::INPUT_DOWN : Input::INPUT_RIGHT;
+  const uint8_t previousLine = vertical ? Input::INPUT_RIGHT : Input::INPUT_UP;
+  const uint8_t nextLine = vertical ? Input::INPUT_LEFT : Input::INPUT_DOWN;
+  const int next = selectionGeometry::horizontalIndex(selected, static_cast<int>(wordCount), buttons & previousWord,
+                                                      buttons & nextWord, words[selected].isRtl);
   if (next != selected) {
     selectIndex(next);
-  } else if (buttons & Input::INPUT_UP) {
+  } else if (buttons & previousLine) {
     moveVertical(-1);
-  } else if (buttons & Input::INPUT_DOWN) {
+  } else if (buttons & nextLine) {
     moveVertical(1);
   }
   return false;
@@ -651,6 +673,12 @@ Rect ClipSelectionActivity::handleRect(const int index, const bool start) const 
   const WordBox& word = words[index];
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int size = std::max(24, UITheme::getInstance().getMetrics().verticalSpacing * 2);
+  if (isVertical()) {
+    // Before the first character and after the last one, in the direction of the line.
+    const int y = word.y + textOffset() + (start ? -size : word.height);
+    return Rect{std::clamp(word.x + (word.width - size) / 2, safe.x, safe.x + safe.width - size),
+                std::clamp(y, safe.y, safe.y + safe.height - size), size, size};
+  }
   const bool left = start != word.isRtl;
   const int edge = left ? word.x : word.x + word.width;
   return Rect{std::clamp(edge - (left ? size : 0), safe.x, safe.x + safe.width - size),
@@ -732,6 +760,15 @@ int ClipSelectionActivity::textXOffset() const {
 void ClipSelectionActivity::ditherGapBetween(const WordBox& a, const WordBox& b, const int offsetX,
                                              const int offset) const {
   if (a.row != b.row || a.pageOffset != b.pageOffset) return;
+  if (isVertical()) {
+    const int gapTop = std::min(a.y + a.height, b.y + b.height);
+    const int gapBottom = std::max(a.y, b.y);
+    if (gapTop < gapBottom) {
+      renderer.fillRectDither(a.x + offsetX, gapTop + offset, a.width, gapBottom - gapTop, Color::LightGray,
+                              GfxRenderer::DitherMode::PreserveInk);
+    }
+    return;
+  }
   const int leftRight = std::min(a.x + a.width, b.x + b.width);
   const int rightLeft = std::max(a.x, b.x);
   if (leftRight < rightLeft) {

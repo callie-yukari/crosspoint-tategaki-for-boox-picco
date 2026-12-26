@@ -1,0 +1,133 @@
+#pragma once
+
+#include <Utf8.h>
+
+#include <cstdint>
+
+// Vertical Japanese text (tategaki): character classes and run splitting.
+//
+// A vertical page is laid out by the ordinary horizontal engine with the inline
+// and block axes swapped, and drawn with the logical frame turned 90 degrees
+// clockwise (GfxRenderer::setVerticalText). Latin text and the brackets and
+// dashes that rotate with the line therefore need no special handling: drawing
+// them normally is already right. Only the characters below are turned back upright.
+namespace verticalText {
+
+// Fullwidth characters that stay upright in a vertical line.
+constexpr bool isFullWidth(const uint32_t cp) {
+  return (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xAC00 && cp <= 0xD7AF) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+         (cp >= 0xFF01 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x20000 && cp <= 0x3FFFF);
+}
+
+// Fullwidth punctuation that turns with the line. The other rotated marks
+// (U+2014, U+2015, U+2025, U+2026, quotation marks) are outside isFullWidth().
+constexpr bool rotatesWithLine(const uint32_t cp) {
+  return (cp >= 0x3008 && cp <= 0x3011) || (cp >= 0x3014 && cp <= 0x301F) || cp == 0x3030 || cp == 0x30A0 ||
+         cp == 0x30FC || cp == 0xFF08 || cp == 0xFF09 || cp == 0xFF0D ||
+         (cp >= 0xFF1A && cp <= 0xFF1E && cp != 0xFF1B) || cp == 0xFF3B || cp == 0xFF3D || cp == 0xFF3F ||
+         (cp >= 0xFF5B && cp <= 0xFF60) || cp == 0xFFE3;
+}
+
+// Symbols outside the CJK blocks that Japanese fonts draw a full em wide and that stay upright.
+constexpr bool isUprightSymbol(const uint32_t cp) {
+  return cp == 0x203B || cp == 0x203C || (cp >= 0x2047 && cp <= 0x2049) || cp == 0x2103 || cp == 0x2116 ||
+         (cp >= 0x2160 && cp <= 0x217F) || (cp >= 0x2460 && cp <= 0x24FF) || (cp >= 0x25A0 && cp <= 0x266F) ||
+         (cp >= 0x2776 && cp <= 0x2793);
+}
+
+constexpr bool isUpright(const uint32_t cp) { return (isFullWidth(cp) && !rotatesWithLine(cp)) || isUprightSymbol(cp); }
+
+// Commas and full stops move from the lower left of the em box to the upper right.
+constexpr bool isCornerPunctuation(const uint32_t cp) {
+  return cp == 0x3001 || cp == 0x3002 || cp == 0xFF0C || cp == 0xFF0E;
+}
+
+constexpr bool isSmallKana(const uint32_t cp) {
+  switch (cp) {
+    case 0x3041:  // ぁ
+    case 0x3043:  // ぃ
+    case 0x3045:  // ぅ
+    case 0x3047:  // ぇ
+    case 0x3049:  // ぉ
+    case 0x3063:  // っ
+    case 0x3083:  // ゃ
+    case 0x3085:  // ゅ
+    case 0x3087:  // ょ
+    case 0x308E:  // ゎ
+    case 0x3095:  // ゕ
+    case 0x3096:  // ゖ
+    case 0x30A1:  // ァ
+    case 0x30A3:  // ィ
+    case 0x30A5:  // ゥ
+    case 0x30A7:  // ェ
+    case 0x30A9:  // ォ
+    case 0x30C3:  // ッ
+    case 0x30E3:  // ャ
+    case 0x30E5:  // ュ
+    case 0x30E7:  // ョ
+    case 0x30EE:  // ヮ
+    case 0x30F5:  // ヵ
+    case 0x30F6:  // ヶ
+      return true;
+    default:
+      return cp >= 0x31F0 && cp <= 0x31FF;  // small katakana for Ainu
+  }
+}
+
+// Offset of a small kana toward the upper right, in percent of the em. The values
+// come from crosspoint-jp (MIT, Copyright (c) 2025 Dave Allie), which measured them
+// against the 'vert' glyphs of seven typefaces.
+constexpr int SMALL_KANA_RIGHT_PERCENT = 11;
+constexpr int SMALL_KANA_UP_PERCENT = 10;
+
+// The em box around the baseline: 88% above, 12% below.
+constexpr int EM_ASCENT_PERCENT = 88;
+
+enum class RunType : uint8_t {
+  Rotated,     // drawn along the line
+  Upright,     // one fullwidth character
+  TateChuYoko  // one or two digits set side by side in one em
+};
+
+struct Run {
+  const char* text;
+  uint16_t length;  // bytes
+  RunType type;
+  uint32_t firstCp;
+  uint32_t lastCp;
+
+  // Digits side by side and symbols take one em, whatever the font's own width.
+  bool takesOneEm() const { return type == RunType::TateChuYoko || isUprightSymbol(firstCp); }
+};
+
+// Reads the run starting at `text` and advances past it. Returns false at the end.
+inline bool nextRun(const char*& text, Run& run) {
+  const auto* p = reinterpret_cast<const unsigned char*>(text);
+  if (*p == 0) return false;
+  const auto isDigit = [](const unsigned char c) { return c >= '0' && c <= '9'; };
+  run.text = text;
+  run.firstCp = run.lastCp = utf8NextCodepoint(&p);
+  if (isUpright(run.firstCp)) {
+    run.type = RunType::Upright;
+  } else {
+    // ASCII digits beside other Latin text belong to it, so the whole stretch decides.
+    size_t digits = isDigit(static_cast<unsigned char>(*text)) ? 1 : 0;
+    size_t count = 1;
+    const bool ascii = run.firstCp < 0x80;
+    while (*p) {
+      const auto* next = p;
+      const uint32_t cp = utf8NextCodepoint(&next);
+      if (isUpright(cp) || (cp < 0x80) != ascii) break;
+      if (isDigit(*p)) ++digits;
+      ++count;
+      run.lastCp = cp;
+      p = next;
+    }
+    run.type = digits == count && count <= 2 ? RunType::TateChuYoko : RunType::Rotated;
+  }
+  text = reinterpret_cast<const char*>(p);
+  run.length = static_cast<uint16_t>(text - run.text);
+  return true;
+}
+
+}  // namespace verticalText
