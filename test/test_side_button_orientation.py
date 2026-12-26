@@ -62,6 +62,7 @@ struct CrossPointSettings {
   enum { PREV_NEXT, NEXT_PREV, SIDE_BUTTONS_DISABLED, NEXT_NEXT, PREV_PREV };
   uint8_t frontButtonBack = 0, frontButtonConfirm = 1, frontButtonLeft = 2, frontButtonRight = 3;
   uint8_t frontButtonFollowOrientation = 0, sideButtonFollowOrientation = 0, sideButtonLayout = PREV_NEXT;
+  uint8_t frontButtonReverseVertical = 0, sideButtonReverseVertical = 0;
 } SETTINGS;
 struct SavedValue {
   bool missing;

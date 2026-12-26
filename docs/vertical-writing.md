@@ -11,8 +11,16 @@
 - **Horizontal** / **Vertical**: すべての本を横書き、または縦書きにします。
 
 縦書きの本では、画面の左側のタップと、左から右へのスワイプが「次のページ」になります。
-音量ボタンなどのページ送りボタンと、傾きによる操作の向きは、横書きの本と同じです。
 進捗バーは右から左へ伸びます。
+
+ページ送りボタンの向きは、初期設定では横書きの本と同じです。
+縦書きの本だけ前後を入れ替えるには、`Settings > Controls` の次の項目で `Reverse in Vertical Books` をオンにします。
+
+- `Side buttons`: 側面のボタン（Picco では音量ボタン）。左右の側面にボタンがある Xteink X3、X4 Pro、X4C などに向いています。
+- `Front buttons`: 画面下の左右のボタン。タッチ操作に対応していない Xteink X3、X4、X4C などで表示されます。
+
+`Side buttons` の `Layout (reader only)` で両方のボタンを同じ方向に割り当てている場合、側面のボタンの向きは変わりません。
+傾きによるページ送りの向きは、`Tilt Page Turn` の `Inverted` で変更します。
 
 ## Picco への書き込み
 
@@ -80,6 +88,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 | `TextBlock::render()` | 傍線と取り消し線の位置 |
 | `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
 | `EpubReaderActivity::loop()`、`BaseTheme::drawStatusBar()` | タッチによるページ送りと進捗バーの向き |
+| `ReaderUtils::detectPageTurn()` | ページ送りボタンの向き |
 
 縦書き以外の変更は次の2点です。横書きにも適用されます。
 

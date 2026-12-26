@@ -1,4 +1,4 @@
-"""Check page turns in vertical books: touch is mirrored, buttons and tilt are not.
+"""Check page turns in vertical books: touch is mirrored, buttons only when their setting is on.
 
 Run: python3 test/test_vertical_page_turn.py (requires a C++20 compiler).
 """
@@ -23,6 +23,7 @@ harness = r"""
 #include <cassert>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 enum class HomeButtonAction { None, NextPage };
 
@@ -56,9 +57,13 @@ struct CrossPointSettings {
   enum { OFF, CHAPTER_SKIP };
   enum { READER_MENU_OFF, READER_MENU_TAP };
   enum SHORT_PWRBTN { IGNORE, PAGE_TURN };
+  enum SIDE_BUTTON_LAYOUT { PREV_NEXT, NEXT_PREV, SIDE_BUTTONS_DISABLED, NEXT_NEXT, PREV_PREV };
   uint8_t longPressButtonBehavior = OFF;
   uint8_t tiltPageTurn = 1;
   uint8_t shortPwrBtn = IGNORE;
+  uint8_t sideButtonLayout = PREV_NEXT;
+  uint8_t frontButtonReverseVertical = 0;
+  uint8_t sideButtonReverseVertical = 0;
   uint8_t touchReaderControls = 1;
   uint8_t showReaderMenu = READER_MENU_TAP;
   uint8_t pageTurnGesture = TAP_AND_SWIPE;
@@ -108,11 +113,29 @@ int main() {
   for (const bool vertical : {false, true}) {
     for (const auto behavior : {CrossPointSettings::OFF, CrossPointSettings::CHAPTER_SKIP}) {
       SETTINGS.longPressButtonBehavior = behavior;
-      assert(turn({.pressed = Button::PageForward}, vertical) == 1);
-      assert(turn({.pressed = Button::PageBack}, vertical) == -1);
-      assert(turn({.pressed = Button::Right}, vertical) == 1);
-      assert(turn({.pressed = Button::Left}, vertical) == -1);
+      for (const uint8_t frontReversed : {0, 1}) {
+        for (const uint8_t sideReversed : {0, 1}) {
+          SETTINGS.frontButtonReverseVertical = frontReversed;
+          SETTINGS.sideButtonReverseVertical = sideReversed;
+          const int side = vertical && sideReversed ? -1 : 1;
+          const int front = vertical && frontReversed ? -1 : 1;
+          assert(turn({.pressed = Button::PageForward}, vertical) == side);
+          assert(turn({.pressed = Button::PageBack}, vertical) == -side);
+          assert(turn({.pressed = Button::Right}, vertical) == front);
+          assert(turn({.pressed = Button::Left}, vertical) == -front);
+        }
+      }
     }
+
+    // Both side keys set to one direction keep it; Next/Prev is reversed like Prev/Next.
+    SETTINGS.sideButtonLayout = CrossPointSettings::NEXT_NEXT;
+    assert(turn({.pressed = Button::PageForward}, vertical) == 1);
+    SETTINGS.sideButtonLayout = CrossPointSettings::PREV_PREV;
+    assert(turn({.pressed = Button::PageBack}, vertical) == -1);
+    SETTINGS.sideButtonLayout = CrossPointSettings::NEXT_PREV;
+    assert(turn({.pressed = Button::PageForward}, vertical) == (vertical ? -1 : 1));
+    SETTINGS.sideButtonLayout = CrossPointSettings::PREV_NEXT;
+
     halTiltSensor.forward = true;
     assert(turn({}, vertical) == 1);
     halTiltSensor.forward = false;
@@ -139,4 +162,8 @@ with tempfile.TemporaryDirectory() as directory:
         check=True,
     )
     subprocess.run([str(binary)], check=True)
+
+defaults = (ROOT / "src/CrossPointSettings.h").read_text()
+for field in ("frontButtonReverseVertical", "sideButtonReverseVertical"):
+    assert f"uint8_t {field} = 0;" in defaults, f"{field} must be off by default"
 print("vertical page turn: ok")
