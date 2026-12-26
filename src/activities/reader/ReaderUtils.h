@@ -9,7 +9,6 @@
 
 #include <cctype>
 #include <string_view>
-#include <utility>
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
@@ -76,9 +75,7 @@ struct PageTurnResult {
   bool fromTilt;
 };
 
-// verticalBook: the page keys follow the screen, so the left one moves on. Horizontal books in
-// right-to-left languages keep the usual keys.
-inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool verticalBook = false) {
+inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
   const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
@@ -87,15 +84,13 @@ inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool
     if (usePress) return input.wasPressed(button);
     return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
   };
-  bool prev = tiltPrev ||
-              (pageButtonTriggered(MappedInputManager::Button::PageBack) || pageButtonTriggered(frontButtons.previous));
+  const bool prev = tiltPrev || (pageButtonTriggered(MappedInputManager::Button::PageBack) ||
+                                 pageButtonTriggered(frontButtons.previous));
   const bool powerTurn =
       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && input.wasPowerSingleClick();
-  bool next = tiltNext || pageButtonTriggered(MappedInputManager::Button::PageForward) ||
-              pageButtonTriggered(frontButtons.next);
-  if (verticalBook) std::swap(prev, next);
-  // The power and home buttons have no side, so they always move on.
-  next = next || powerTurn || input.homeButtonAction() == HomeButtonAction::NextPage;
+  const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext ||
+                    pageButtonTriggered(MappedInputManager::Button::PageForward) || powerTurn ||
+                    pageButtonTriggered(frontButtons.next);
   return {prev, next, tiltPrev || tiltNext};
 }
 

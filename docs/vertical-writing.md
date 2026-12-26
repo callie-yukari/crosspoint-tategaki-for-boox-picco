@@ -11,7 +11,8 @@
 - **Horizontal** / **Vertical**: すべての本を横書き、または縦書きにします。
 
 縦書きの本では、画面の左側のタップと、左から右へのスワイプが「次のページ」になります。
-ページ送りボタンと傾きによる操作も前後が入れ替わり、進捗バーは右から左へ伸びます。
+音量ボタンなどのページ送りボタンと、傾きによる操作の向きは、横書きの本と同じです。
+進捗バーは右から左へ伸びます。
 
 ## Picco への書き込み
 
@@ -78,7 +79,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 | `Section.cpp` | 縦書きの判定結果をパーサーへ渡す処理、キャッシュの版番号 |
 | `TextBlock::render()` | 傍線と取り消し線の位置 |
 | `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
-| `ReaderUtils::detectPageTurn()`、`BaseTheme::drawStatusBar()` | ページ送りボタンと進捗バーの向き |
+| `EpubReaderActivity::loop()`、`BaseTheme::drawStatusBar()` | タッチによるページ送りと進捗バーの向き |
 
 縦書き以外の変更は次の2点です。横書きにも適用されます。
 
