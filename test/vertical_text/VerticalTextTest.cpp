@@ -24,6 +24,20 @@ std::vector<std::string> runsOf(const char* text) {
 
 using Runs = std::vector<std::string>;
 
+// x of the first word of a paragraph laid out with the given indent setting.
+int firstWordX(const char* text, const uint8_t indentSpaces) {
+  GfxRenderer renderer;
+  BlockStyle style;
+  style.alignment = CssTextAlign::Left;
+  ParsedText paragraph(false, false, style, indentSpaces);
+  paragraph.addWord(text, EpdFontFamily::REGULAR);
+  int x = -1;
+  paragraph.layoutAndExtractLines(renderer, 0, 400, [&](std::unique_ptr<TextBlock> block, auto) {
+    if (x < 0) x = block->wordXpos(0);
+  });
+  return x;
+}
+
 }  // namespace
 
 TEST(VerticalTextRuns, KanjiAndKanaStandUprightAndLatinRotates) {
@@ -101,4 +115,10 @@ TEST(JapaneseLineBreaks, MarksStayWithTheirNeighbours) {
   }
   EXPECT_FALSE(breaks(U'…', U'…'));
   EXPECT_FALSE(breaks(U'―', U'―'));
+}
+
+TEST(IdeographicSpaceIndent, ReplacesTheIndentSetting) {
+  EXPECT_EQ(firstWordX("猫", 2), 8);
+  EXPECT_EQ(firstWordX("　猫", 2), 0);
+  EXPECT_EQ(firstWordX("　猫", 0), 0);
 }
