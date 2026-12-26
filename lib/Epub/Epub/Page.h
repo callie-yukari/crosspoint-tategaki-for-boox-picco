@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../GfxRenderer/VerticalText.h"
 #include "FootnoteEntry.h"
 #include "PageLink.h"
 #include "blocks/ImageBlock.h"
@@ -138,7 +139,7 @@ class Page {
 
   // Vertical (tategaki) pages: the width of the text area, whose right edge the first
   // line starts at. 0 = horizontal. Elements of a vertical page are positioned in the
-  // turned frame of GfxRenderer::setVerticalText(); links are in screen coordinates.
+  // turned frame of GfxRenderer::setVerticalMode(); links are in screen coordinates.
   uint16_t verticalWidth = 0;
   bool isVertical() const { return verticalWidth != 0; }
 
@@ -194,18 +195,18 @@ class Page {
 // offset to that frame. Does nothing for a horizontal page.
 class VerticalPageScope {
   GfxRenderer& renderer;
-  GfxRenderer::VerticalText previous;
+  GfxRenderer::VerticalMode previous;
 
  public:
   VerticalPageScope(GfxRenderer& renderer, const Page& page, int& x, int& y)
-      : renderer(renderer), previous(renderer.getVerticalText()) {
+      : renderer(renderer), previous(renderer.getVerticalMode()) {
     if (!page.isVertical()) return;
-    const int lineStart = y;
-    y = renderer.getScreenWidth() - x - page.verticalWidth;
-    x = lineStart;
-    renderer.setVerticalText(GfxRenderer::VerticalText::Draw);
+    const auto origin = verticalText::toFrame({x, y, page.verticalWidth, 0}, renderer.getScreenWidth());
+    x = origin.x;
+    y = origin.y;
+    renderer.setVerticalMode(GfxRenderer::VerticalMode::Draw);
   }
-  ~VerticalPageScope() { renderer.setVerticalText(previous); }
+  ~VerticalPageScope() { renderer.setVerticalMode(previous); }
   VerticalPageScope(const VerticalPageScope&) = delete;
   VerticalPageScope& operator=(const VerticalPageScope&) = delete;
 };

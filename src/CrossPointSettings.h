@@ -523,6 +523,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // passing it in keeps a spec from ever existing in a half-filled state.
   // Unlocked for the same reason as statusBarSpec(); see the note above.
   ReaderRenderSpec readerRenderSpec(uint16_t viewportWidth, uint16_t viewportHeight) const;
+  WritingMode getWritingMode() const {
+    return writingMode <= static_cast<uint8_t>(WritingMode::Vertical) ? static_cast<WritingMode>(writingMode)
+                                                                      : WritingMode::Auto;
+  }
 
   static const char* getFilePath() { return "/.crosspoint/settings.json"; }
   void toJson(JsonDocument& doc) const;

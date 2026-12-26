@@ -25,10 +25,10 @@ class GfxRenderer {
   mutable size_t fontPreparations = 0;
   std::function<void()> onFontPrepare;
   enum class TextMeasureMode { Layout, Rendered };
-  enum class VerticalText : uint8_t { Off, Layout, Draw };
-  VerticalText verticalText = VerticalText::Off;
-  void setVerticalText(const VerticalText mode) { verticalText = mode; }
-  VerticalText getVerticalText() const { return verticalText; }
+  enum class VerticalMode : uint8_t { Off, Layout, Draw };
+  VerticalMode verticalMode = VerticalMode::Off;
+  void setVerticalMode(const VerticalMode mode) { verticalMode = mode; }
+  VerticalMode getVerticalMode() const { return verticalMode; }
   int verticalEm(int, EpdFontFamily::Style) const { return 16; }
   enum RenderMode { BW, GRAYSCALE_LSB, GRAYSCALE_MSB };
   RenderMode renderMode = BW;

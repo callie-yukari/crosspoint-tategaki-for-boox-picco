@@ -11,7 +11,13 @@ header = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text()
 word_box = "struct WordBox {" + header.split("struct WordBox {", 1)[1].split("  };", 1)[0] + "};"
 action_helpers = "\n".join(line for line in header.splitlines()
                            if "int firstAction() const" in line or "int actionCount() const" in line
-                           or "bool isVertical() const" in line)
+                           or "bool isVertical() const" in line or "Rect alongLine(" in line)
+geometry = (ROOT / "src/clippings/SelectionGeometry.h").read_text()
+geometry = "namespace selectionGeometry {\ninline Rect transposed" + geometry.split(
+    "inline Rect transposed", 1
+)[1].split("\n", 1)[0] + "\ninline bool contains" + geometry.split("inline bool contains", 1)[1].split(
+    "\n}\n", 1
+)[0] + "\n}\n}  // namespace selectionGeometry\n"
 vertical_scope = "class VerticalPageScope {" + (ROOT / "lib/Epub/Epub/Page.h").read_text().split(
     "class VerticalPageScope {", 1
 )[1].split("};", 1)[0] + "};\n"
@@ -32,6 +38,7 @@ def method(name, next_name, text=source):
     return text[start:text.index(next_name, signature)].rstrip()
 
 extract_words = method("bool ClipSelectionActivity::extractWords", "int ClipSelectionActivity::closestInRow")
+selection_hit = method("bool ClipSelectionActivity::selectionContains", "int ClipSelectionActivity::nextPageStartIndexForTouchDrag")
 gap_draw = method("void ClipSelectionActivity::ditherGapBetween", "bool ClipSelectionActivity::renderIncremental")
 incremental_draw = method("bool ClipSelectionActivity::renderIncremental", "void ClipSelectionActivity::drawSelection")
 selection_draw = method("void ClipSelectionActivity::drawSelection", "void ClipSelectionActivity::render(")
@@ -62,10 +69,12 @@ harness = r"""
 #include "clippings/ClippingText.h"
 #include "ClippingStore.h"
 #include <Epub/ReaderRenderSpec.h>
+#include "../GfxRenderer/VerticalText.h"
 namespace BidiUtils { enum class BidiBaseDir : int8_t { AUTO = -1, LTR = 0, RTL = 1 }; }
 struct EpdFontFamily { enum Style { REGULAR, UNDERLINE = 4, STRIKETHROUGH = 8 }; };
 constexpr int TAG_PageLine = 1, TAG_PageImage = 2;
 struct Rect { int x = 0, y = 0, width = 0, height = 0; };
+""" + geometry + r"""
 enum class Color { LightGray };
 struct LaidOutText { const char* text; const char* display; };
 struct Renderer;
@@ -135,12 +144,12 @@ struct FontCache {
 };
 struct Renderer {
   using LaidOutText = ::LaidOutText;
-  enum class VerticalText { Off, Layout, Draw };
-  VerticalText verticalText = VerticalText::Off;
-  void setVerticalText(VerticalText mode) { verticalText = mode; }
-  VerticalText getVerticalText() const { return verticalText; }
-  int getScreenWidth() const { return verticalText == VerticalText::Draw ? 1000 : 480; }
-  int getScreenHeight() const { return verticalText == VerticalText::Draw ? 480 : 1000; }
+  enum class VerticalMode { Off, Layout, Draw };
+  VerticalMode verticalMode = VerticalMode::Off;
+  void setVerticalMode(VerticalMode mode) { verticalMode = mode; }
+  VerticalMode getVerticalMode() const { return verticalMode; }
+  int getScreenWidth() const { return verticalMode == VerticalMode::Draw ? 1000 : 480; }
+  int getScreenHeight() const { return verticalMode == VerticalMode::Draw ? 480 : 1000; }
   enum RenderMode { BW, GRAYSCALE_MSB };
   enum class DitherMode { Replace, PreserveInk };
   struct Draw { int x, width, tracking; };
@@ -332,6 +341,7 @@ struct ClipSelectionActivity {
   bool buildSelectedText(int first, int last, std::string& text) const;
   bool extractWords();
   void drawSelection() const;
+  bool selectionContains(int x, int y) const;
   bool renderIncremental();
   void ditherGapBetween(const WordBox&, const WordBox&, int, int) const;
   int testOffsetX = 0, testOffsetY = 0;
@@ -340,7 +350,7 @@ struct ClipSelectionActivity {
   Rect handleRect(int, bool) const { return {}; }
   Rect actionRect() const { return {}; }
 };
-""" + build_text + extract_words + gap_draw + incremental_draw + selection_draw + r"""
+""" + build_text + extract_words + selection_hit + gap_draw + incremental_draw + selection_draw + r"""
 struct EpubReaderActivity {
   Renderer& renderer;
   explicit EpubReaderActivity(Renderer& renderer) : renderer(renderer) {}
@@ -494,7 +504,7 @@ int main() {
     page->elements.push_back(std::move(line));
     vertical.pages.push_back(std::move(page));
     assert(vertical.extractWords() && vertical.wordCount == 2);
-    assert(vertical.renderer.getVerticalText() == Renderer::VerticalText::Off);
+    assert(vertical.renderer.getVerticalMode() == Renderer::VerticalMode::Off);
     const auto& second = vertical.words[1];
     assert(second.x == 11 + 400 - 24 - 16 && second.y == 7 + 3 + 40);
     assert(second.width == 16 && second.height == 24);
@@ -503,6 +513,8 @@ int main() {
     vertical.selected = 1;
     vertical.drawSelection();
     assert(vertical.renderer.ink.count({second.x + 1, 7 + 3 + 24 + 2}));
+    assert(vertical.selectionContains(second.x + 1, 7 + 3 + 24 + 2));
+    assert(!vertical.selectionContains(second.x - 1, 7 + 3 + 24 + 2));
     EpubReaderActivity reader{vertical.renderer};
     savedClippings.clipping.startOffset = 0;
     savedClippings.clipping.endOffset = 3;

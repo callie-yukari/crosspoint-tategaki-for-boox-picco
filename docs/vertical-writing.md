@@ -30,18 +30,22 @@
 行分割、ルビ、表、罫線、括弧、長音記号、英文は、本家の処理をそのまま使います。
 次のものだけは、回転した座標の中で正立させます。
 
-- 漢字、仮名、全角英数字
+- 漢字、仮名、全角英数字、`※` や `①` などの全角幅の記号
 - 1～2桁の半角数字（縦中横）
 - 句読点（字面の右上へ移動）と小書き仮名（右上へ少し移動）
 - 画像
 
 | ファイル | 内容 |
 | --- | --- |
-| `lib/GfxRenderer/VerticalText.h`（新規） | 文字の分類 |
+| `lib/GfxRenderer/VerticalText.h`（新規） | 文字の分類、画面と回転後の座標の変換 |
 | `lib/Epub/Epub/VerticalLayout.h`（新規） | 自動判定、CSS の辺の入れ替え、リンク座標の変換 |
-| `GfxRenderer::setVerticalText()`、`drawVerticalText()` | 座標の回転と正立文字の描画 |
+| `GfxRenderer::setVerticalMode()`、`drawVerticalText()` | 座標の回転と正立文字の描画 |
 | `Page.h` の `VerticalPageScope` | ページ描画時の切り替え |
-| `ChapterHtmlSlimParser::setVertical()` | 組版領域の縦横の入れ替え |
+| `ChapterHtmlSlimParser::enableVertical()` | 組版領域の縦横の入れ替え |
+| `Section.cpp` | 縦書きの判定結果をパーサーへ渡す処理、キャッシュの版番号 |
+| `TextBlock::render()` | 傍線と取り消し線の位置 |
+| `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
+| `ReaderUtils::detectPageTurn()`、`BaseTheme::drawStatusBar()` | ページ送りボタンと進捗バーの向き |
 
 縦書き以外の変更は次の2点です。横書きにも適用されます。
 

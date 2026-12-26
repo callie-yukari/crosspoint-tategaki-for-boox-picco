@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "../../GfxRenderer/VerticalText.h"
 #include "Page.h"
 #include "ReaderRenderSpec.h"
 #include "css/CssStyle.h"
@@ -23,6 +24,7 @@ inline bool isVerticalBook(const WritingMode mode, const bool pageProgressionRtl
 }
 
 // A book made for vertical reading names its margins, padding and borders by screen side.
+// Call after the cascade: the border flags in `defined` keep their old sides.
 inline void turnBoxSides(CssStyle& style) {
   const auto turn = [](auto& top, auto& right, auto& bottom, auto& left) {
     // The line starts at the top (new left); the first line is at the right (new top).
@@ -59,10 +61,11 @@ inline void swapImageAxes(CssStyle& style) {
 inline void finishPage(Page& page, const uint16_t width) {
   page.verticalWidth = width;
   for (PageLink& link : page.links) {
-    const int16_t lineStart = link.x;
-    link.x = static_cast<int16_t>(width - link.y - link.height);
-    link.y = lineStart;
-    std::swap(link.width, link.height);
+    const auto box = verticalText::toScreen({link.x, link.y, link.width, link.height}, width);
+    link.x = static_cast<int16_t>(box.x);
+    link.y = static_cast<int16_t>(box.y);
+    link.width = static_cast<int16_t>(box.width);
+    link.height = static_cast<int16_t>(box.height);
   }
 }
 

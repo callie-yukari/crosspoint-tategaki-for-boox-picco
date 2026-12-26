@@ -92,6 +92,8 @@ namespace {
 // v78: text-transform changes the stored text.
 // v79: Keep closing punctuation attached after explicit hyphens and em dashes.
 // v80: Small caps measure with a smaller font size when one exists.
+// Vertical writing fork: numbered from 120 to stay clear of upstream's versions. When a merge
+// conflicts here, keep this number plus 1 (docs/vertical-writing.md).
 constexpr uint8_t SECTION_FILE_VERSION = 120;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
@@ -110,6 +112,7 @@ constexpr uint8_t SECTION_FILE_INCOMPLETE_VERSION = 0;
 // only fails (noisily, via the block-decode error path) when a page is loaded.
 // Derived so the pairing can't be forgotten: 0xFE for v28, 0xFD for v29, ...
 constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xFE - (SECTION_FILE_VERSION - 28);
+static_assert(SECTION_FILE_PARTIAL_VERSION > SECTION_FILE_VERSION, "The two sequences have met");
 constexpr uint32_t HEADER_SIZE = sizeof(uint8_t) + sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(uint8_t) +
                                  sizeof(uint16_t) + sizeof(uint16_t) + sizeof(uint16_t) + sizeof(bool) + sizeof(bool) +
                                  sizeof(uint8_t) + sizeof(bool) + sizeof(uint32_t) + sizeof(uint32_t) +
@@ -122,9 +125,9 @@ class VerticalLayoutScope {
 
  public:
   VerticalLayoutScope(GfxRenderer& renderer, const bool vertical) : renderer(renderer) {
-    if (vertical) renderer.setVerticalText(GfxRenderer::VerticalText::Layout);
+    if (vertical) renderer.setVerticalMode(GfxRenderer::VerticalMode::Layout);
   }
-  ~VerticalLayoutScope() { renderer.setVerticalText(GfxRenderer::VerticalText::Off); }
+  ~VerticalLayoutScope() { renderer.setVerticalMode(GfxRenderer::VerticalMode::Off); }
   VerticalLayoutScope(const VerticalLayoutScope&) = delete;
   VerticalLayoutScope& operator=(const VerticalLayoutScope&) = delete;
 };
@@ -170,14 +173,15 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
     LOG_DBG("SCT", "File not open for writing header");
     return;
   }
-  static_assert(HEADER_SIZE ==
-                    sizeof(SECTION_FILE_VERSION) + sizeof(spec.fontId) + sizeof(spec.lineCompression) +
-                        sizeof(spec.extraParagraphSpacing) + sizeof(spec.paragraphIndentSpaces) +
-                        sizeof(spec.paragraphAlignment) + sizeof(spec.viewportWidth) + sizeof(spec.viewportHeight) +
-                        sizeof(pageCount) + sizeof(spec.hyphenationEnabled) + sizeof(spec.embeddedStyle) +
-                        sizeof(spec.imageRendering) + sizeof(spec.focusReadingEnabled) + sizeof(spec.characterSpacing) +
-                        sizeof(spec.wordSpacingPercent) + sizeof(spec.publisherFonts) + sizeof(spec.writingMode) +
-                        sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t),
+  static_assert(HEADER_SIZE == sizeof(SECTION_FILE_VERSION) + sizeof(spec.fontId) + sizeof(spec.lineCompression) +
+                                   sizeof(spec.extraParagraphSpacing) + sizeof(spec.paragraphIndentSpaces) +
+                                   sizeof(spec.paragraphAlignment) + sizeof(spec.viewportWidth) +
+                                   sizeof(spec.viewportHeight) + sizeof(pageCount) + sizeof(spec.hyphenationEnabled) +
+                                   sizeof(spec.embeddedStyle) + sizeof(spec.imageRendering) +
+                                   sizeof(spec.focusReadingEnabled) + sizeof(spec.characterSpacing) +
+                                   sizeof(spec.wordSpacingPercent) + sizeof(spec.publisherFonts) + sizeof(uint32_t) +
+                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) +
+                                   sizeof(spec.writingMode),
                 "Header size mismatch");
   // Written as the incomplete sentinel; finalizeBuild() patches it to
   // SECTION_FILE_VERSION as the last step, committing the file.
@@ -517,7 +521,11 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
   ctx->parser->setTextSpacing(spec.characterSpacing, spec.wordSpacingPercent);
   ctx->parser->setParagraphIndentSpaces(spec.paragraphIndentSpaces);
   ctx->parser->setPublisherFonts(spec.publisherFonts);
-  if (epub->isVertical(spec.writingMode)) ctx->parser->setVertical(epub->isVertical(WritingMode::Auto));
+  if (epub->isVertical(spec.writingMode)) {
+    // A book made for vertical reading names CSS box sides by screen side.
+    const bool madeForVertical = epub->isVertical(WritingMode::Auto);
+    ctx->parser->enableVertical(madeForVertical);
+  }
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
   build_ = std::move(ctx);

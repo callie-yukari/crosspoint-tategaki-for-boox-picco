@@ -1029,7 +1029,7 @@ void EpubReaderActivity::loop() {
     int touchY = 0;
     if (mappedInput.wasScreenTapped(touchX, touchY)) {
       const auto* link = EpubReaderUtils::linkAtPoint(currentPageLinks, touchX, touchY, currentPageLinkMarginLeft,
-                                                      currentPageLinkMarginTop);
+                                                      currentPageLinkMarginTop, vertical);
       if (link) {
         navigateToHref(link->href, true);
         haptic_feedback::touchAction();
@@ -2523,9 +2523,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   }
 }
 
-bool EpubReaderActivity::isVerticalBook() const {
-  return epub->isVertical(SETTINGS.readerRenderSpec(0, 0).writingMode);
-}
+bool EpubReaderActivity::isVerticalBook() const { return epub && epub->isVertical(SETTINGS.getWritingMode()); }
 
 int EpubReaderActivity::clippingAtPoint(const Page& page, int x, int y) const {
   int top, right, bottom, left;
@@ -2533,9 +2531,9 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, int x, int y) const {
   top += SETTINGS.screenMargin;
   left += SETTINGS.screenMargin;
   if (page.isVertical()) {
-    const int lineX = y;
-    y = renderer.getScreenWidth() - 1 - x;
-    x = lineX;
+    const auto point = verticalText::toFrame({x, y, 1, 1}, renderer.getScreenWidth());
+    x = point.x;
+    y = point.y;
   }
   const VerticalPageScope verticalScope(renderer, page, left, top);
   const int fontId = SETTINGS.getReaderFontId();
@@ -2698,7 +2696,7 @@ void EpubReaderActivity::renderStatusBar() const {
   }
 
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
-                    section ? section->isBuilding() : false, epub && isVerticalBook());
+                    section ? section->isBuilding() : false, isVerticalBook());
 }
 
 // ---------------------------------------------------------------------------

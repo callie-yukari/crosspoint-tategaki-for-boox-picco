@@ -14,7 +14,9 @@
 #include "FsHelpers.h"
 
 namespace {
-constexpr uint8_t BOOK_CACHE_VERSION = 112;  // page progression direction (100 + own count, clear of upstream versions)
+// Vertical writing fork: numbered from 112 to stay clear of upstream's versions. When a merge
+// conflicts here, keep this number plus 1 (docs/vertical-writing.md).
+constexpr uint8_t BOOK_CACHE_VERSION = 112;  // page progression direction
 constexpr char bookBinFile[] = "/book.bin";
 constexpr char tmpSpineBinFile[] = "/spine.bin.tmp";
 constexpr char tmpTocBinFile[] = "/toc.bin.tmp";

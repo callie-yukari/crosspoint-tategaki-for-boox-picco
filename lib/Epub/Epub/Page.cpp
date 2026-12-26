@@ -21,15 +21,15 @@ void renderFilteredPageElements(const std::vector<std::unique_ptr<PageElement>>&
 // Images stay upright on a vertical page: leave its turned frame while drawing them.
 template <typename Draw>
 void drawUpright(GfxRenderer& renderer, const ImageBlock& image, int x, int y, Draw&& draw) {
-  const auto mode = renderer.getVerticalText();
-  if (mode == GfxRenderer::VerticalText::Draw) {
-    const int screenX = renderer.getScreenHeight() - y - image.getWidth();
-    y = x;
-    x = screenX;
-    renderer.setVerticalText(GfxRenderer::VerticalText::Off);
+  const auto mode = renderer.getVerticalMode();
+  if (mode == GfxRenderer::VerticalMode::Draw) {
+    const auto box = verticalText::toScreen({x, y, image.getHeight(), image.getWidth()}, renderer.getScreenHeight());
+    x = box.x;
+    y = box.y;
+    renderer.setVerticalMode(GfxRenderer::VerticalMode::Off);
   }
   draw(x, y);
-  renderer.setVerticalText(mode);
+  renderer.setVerticalMode(mode);
 }
 
 bool isBorderBox(const PageElement& element) { return element.getTag() == TAG_PageBorderBox; }

@@ -796,7 +796,7 @@ void GfxRenderer::drawText(const int fontId, const int x, const int y, const Lai
 
 void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, const int x, const int y,
                                  const char* renderedText, const bool shapedText, const bool black,
-                                 const EpdFontFamily::Style style, const int8_t tracking) const {
+                                 const EpdFontFamily::Style style, const int8_t tracking, const bool rotatedRun) const {
   // Baseline from the resolved font; when the string was redirected to the
   // fallback, the caller positioned this line with the REQUESTED font's
   // metrics (row bands, icon centering), so center the fallback's line box
@@ -831,7 +831,7 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
   if (resolvedFontId != fontId || font.hasGlyphFallback()) {
     ensureSdGlyphsResident(resolvedFontId, renderedText, style, false);
   }
-  if (verticalText_ == VerticalText::Draw && !shapedText) {
+  if (verticalMode_ == VerticalMode::Draw && !shapedText && !rotatedRun) {
     drawVerticalText(fontId, resolvedFontId, x, y, yPos, renderedText, black, style, tracking);
     return;
   }
@@ -917,29 +917,21 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
   }
 }
 
-void GfxRenderer::setVerticalText(const VerticalText mode) {
-  if ((mode == VerticalText::Draw) != (verticalText_ == VerticalText::Draw)) {
-    // Portrait -> LandscapeCounterClockwise -> PortraitInverted -> LandscapeClockwise -> Portrait
-    static constexpr Orientation CLOCKWISE[] = {LandscapeCounterClockwise, Portrait, LandscapeClockwise,
-                                                PortraitInverted};
-    const int left = clipLeft_, top = clipTop_, right = clipRight_, bottom = clipBottom_;
-    if (mode == VerticalText::Draw) {
-      const int width = getScreenWidth();
-      clipLeft_ = top;
-      clipRight_ = bottom;
-      clipTop_ = width - right;
-      clipBottom_ = width - left;
-      orientation = CLOCKWISE[orientation];
-    } else {
-      const int width = getScreenHeight();
-      clipTop_ = left;
-      clipBottom_ = right;
-      clipLeft_ = width - bottom;
-      clipRight_ = width - top;
-      orientation = CLOCKWISE[CLOCKWISE[CLOCKWISE[orientation]]];
-    }
+void GfxRenderer::setVerticalMode(const VerticalMode mode) {
+  if ((mode == VerticalMode::Draw) != (verticalMode_ == VerticalMode::Draw)) {
+    static_assert(Portrait == 0 && LandscapeClockwise == 1 && PortraitInverted == 2 && LandscapeCounterClockwise == 3,
+                  "The quarter turns below rely on this order");
+    const verticalText::Box clip{clipLeft_, clipTop_, clipRight_ - clipLeft_, clipBottom_ - clipTop_};
+    const bool enter = mode == VerticalMode::Draw;
+    const auto turned =
+        enter ? verticalText::toFrame(clip, getScreenWidth()) : verticalText::toScreen(clip, getScreenHeight());
+    clipLeft_ = turned.x;
+    clipTop_ = turned.y;
+    clipRight_ = turned.x + turned.width;
+    clipBottom_ = turned.y + turned.height;
+    orientation = static_cast<Orientation>((orientation + (enter ? 3 : 1)) % 4);
   }
-  verticalText_ = mode;
+  verticalMode_ = mode;
 }
 
 int GfxRenderer::verticalEm(const int fontId, const EpdFontFamily::Style style) const {
@@ -962,8 +954,8 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
   const int scaleNum = isSupSub ? scaledGlyph::SUP_SUB_SCALE_NUM : 1;
   const int scaleDen = isSupSub ? scaledGlyph::SUP_SUB_SCALE_DEN : 1;
   const int em = verticalEm(resolvedFontId, style);
-  const int centerY = baselineY - em * (verticalText::EM_ASCENT_PERCENT - 50) / 100;
-  const int uprightBaseline = em * verticalText::EM_ASCENT_PERCENT / 100;
+  const int centerY = baselineY - verticalText::emMiddle(em);
+  const int uprightBaseline = verticalText::emAscent(em);
   const auto drawUpright = [&](const uint32_t cp, const int glyphX, const int glyphY) {
     if (!isSupSub) {
       EpdGlyph metrics;
@@ -977,8 +969,6 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     renderCharScaled(*this, renderMode, font, cp, glyphX, glyphY, black, style, scaleNum, scaleDen, true);
   };
 
-  // The rotated runs go through the ordinary path.
-  verticalText_ = VerticalText::Layout;
   std::string runText;
   verticalText::Run run;
   uint32_t prevCp = 0;
@@ -987,7 +977,8 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     prevCp = run.lastCp;
     runText.assign(run.text, run.length);
     if (run.type == verticalText::RunType::Rotated) {
-      drawVisualText(fontId, resolvedFontId, x, y, runText.c_str(), false, black, style, tracking);
+      drawVisualText(fontId, resolvedFontId, x, y, runText.c_str(), false, black, style, tracking,
+                     /*rotatedRun=*/true);
       x += measureVisualText(resolvedFontId, runText.c_str(), false, style, tracking, TextMeasureMode::Rendered);
       continue;
     }
@@ -1017,6 +1008,7 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     if (verticalText::isCornerPunctuation(run.firstCp)) {
       // Mirror the ink's margins, so a mark that the font already centers stays put.
       right = advance - (2 * glyph->left + glyph->width) * scaleNum / scaleDen;
+      // Down the screen, the em box runs from uprightBaseline - em to uprightBaseline.
       up = 2 * uprightBaseline - em - (2 * glyph->top - glyph->height) * scaleNum / scaleDen;
     } else if (verticalText::isSmallKana(run.firstCp)) {
       right = (em * verticalText::SMALL_KANA_RIGHT_PERCENT + 50) / 100;
@@ -1025,7 +1017,6 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     drawUpright(run.firstCp, x + uprightBaseline - up, centerY + advance / 2 - 1 - right);
     x += run.takesOneEm() ? em : advance;
   }
-  verticalText_ = VerticalText::Draw;
 }
 
 int GfxRenderer::smallCapsFontId(const int fontId) const {
@@ -2534,25 +2525,19 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const LaidOutText& text, cons
 int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, const bool shapedText,
                                    const EpdFontFamily::Style style, const int8_t tracking,
                                    const TextMeasureMode mode) const {
-  if (verticalText_ != VerticalText::Off) {
-    const VerticalText saved = verticalText_;
-    int adjustment = 0;
-    const char* cursor = text;
-    for (verticalText::Run run; verticalText::nextRun(cursor, run);) {
-      if (!run.takesOneEm()) continue;
-      verticalText_ = VerticalText::Off;
-      adjustment +=
-          verticalEm(resolvedFontId, style) -
-          measureVisualText(resolvedFontId, std::string(run.text, run.length).c_str(), false, style, tracking, mode);
-      verticalText_ = saved;
-    }
-    if (adjustment != 0) {
-      verticalText_ = VerticalText::Off;
-      const int width = measureVisualText(resolvedFontId, text, shapedText, style, tracking, mode) + adjustment;
-      verticalText_ = saved;
-      return width;
-    }
+  int width = measureRun(resolvedFontId, text, shapedText, style, tracking, mode);
+  if (verticalMode_ == VerticalMode::Off || shapedText) return width;
+  for (verticalText::Run run; verticalText::nextRun(text, run);) {
+    if (!run.takesOneEm()) continue;
+    const std::string runText(run.text, run.length);
+    width +=
+        verticalEm(resolvedFontId, style) - measureRun(resolvedFontId, runText.c_str(), false, style, tracking, mode);
   }
+  return width;
+}
+
+int GfxRenderer::measureRun(const int resolvedFontId, const char* text, const bool shapedText,
+                            const EpdFontFamily::Style style, const int8_t tracking, const TextMeasureMode mode) const {
   // Advance table fast-path for SD card fonts during layout.
   // Snap each advance like drawText. Kerning/ligature data is not resident
   // during layout, so kerned-pair steps can still differ.

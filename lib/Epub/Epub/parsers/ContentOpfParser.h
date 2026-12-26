@@ -93,10 +93,11 @@ class ContentOpfParser final : public Print {
   std::string tocNcxPath;
   std::string tocNavPath;  // EPUB 3 nav document path
   std::string coverItemHref;
-  bool pageProgressionRtl = false;  // <spine page-progression-direction="rtl">
-  std::string guideCoverPageHref;   // Guide reference with type="cover" or "cover-page" (points to XHTML wrapper)
+  std::string guideCoverPageHref;  // Guide reference with type="cover" or "cover-page" (points to XHTML wrapper)
   std::string textReferenceHref;
   std::vector<std::string> cssFiles;  // CSS stylesheet paths
+
+  bool pageProgressionRtl = false;  // <spine page-progression-direction="rtl">
 
   explicit ContentOpfParser(const std::string& cachePath, const std::string& baseContentPath, const size_t xmlSize,
                             BookMetadataCache* cache, const bool metadataOnly = false)

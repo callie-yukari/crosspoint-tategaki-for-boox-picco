@@ -8,10 +8,23 @@
 //
 // A vertical page is laid out by the ordinary horizontal engine with the inline
 // and block axes swapped, and drawn with the logical frame turned 90 degrees
-// clockwise (GfxRenderer::setVerticalText). Latin text and the brackets and
+// clockwise (GfxRenderer::setVerticalMode). Latin text and the brackets and
 // dashes that rotate with the line therefore need no special handling: drawing
 // them normally is already right. Only the characters below are turned back upright.
 namespace verticalText {
+
+// Conversion between the screen and the turned frame, whose x runs down the screen and
+// whose y runs from the right edge to the left. `screenWidth` is the width of the upright
+// area, whichever frame the renderer is in. A point is a 1x1 box.
+struct Box {
+  int x, y, width, height;
+};
+constexpr Box toScreen(const Box box, const int screenWidth) {
+  return {screenWidth - box.y - box.height, box.x, box.height, box.width};
+}
+constexpr Box toFrame(const Box box, const int screenWidth) {
+  return {box.y, screenWidth - box.x - box.width, box.height, box.width};
+}
 
 // Fullwidth characters that stay upright in a vertical line.
 constexpr bool isFullWidth(const uint32_t cp) {
@@ -82,6 +95,9 @@ constexpr int SMALL_KANA_UP_PERCENT = 10;
 
 // The em box around the baseline: 88% above, 12% below.
 constexpr int EM_ASCENT_PERCENT = 88;
+constexpr int emAscent(const int em) { return em * EM_ASCENT_PERCENT / 100; }
+// Height of the em box's middle above the baseline.
+constexpr int emMiddle(const int em) { return em * (EM_ASCENT_PERCENT - 50) / 100; }
 
 enum class RunType : uint8_t {
   Rotated,     // drawn along the line
@@ -117,7 +133,8 @@ inline bool nextRun(const char*& text, Run& run) {
     while (*p) {
       const auto* next = p;
       const uint32_t cp = utf8NextCodepoint(&next);
-      if (isUpright(cp) || (cp < 0x80) != ascii) break;
+      // A combining mark belongs to the letter before it.
+      if (isUpright(cp) || ((cp < 0x80) != ascii && !utf8IsCombiningMark(cp))) break;
       if (isDigit(*p)) ++digits;
       ++count;
       run.lastCp = cp;

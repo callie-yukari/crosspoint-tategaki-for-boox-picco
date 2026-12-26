@@ -76,8 +76,9 @@ struct PageTurnResult {
   bool fromTilt;
 };
 
-// rtlBook: the page keys follow the screen, so the left one moves on.
-inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool rtlBook = false) {
+// verticalBook: the page keys follow the screen, so the left one moves on. Horizontal books in
+// right-to-left languages keep the usual keys.
+inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool verticalBook = false) {
   const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
@@ -92,7 +93,8 @@ inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool
       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && input.wasPowerSingleClick();
   bool next = tiltNext || pageButtonTriggered(MappedInputManager::Button::PageForward) ||
               pageButtonTriggered(frontButtons.next);
-  if (rtlBook) std::swap(prev, next);
+  if (verticalBook) std::swap(prev, next);
+  // The power and home buttons have no side, so they always move on.
   next = next || powerTurn || input.homeButtonAction() == HomeButtonAction::NextPage;
   return {prev, next, tiltPrev || tiltNext};
 }

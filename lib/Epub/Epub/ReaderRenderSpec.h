@@ -59,6 +59,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(spec.imageRendering);
   mix(spec.focusReadingEnabled);
   mix(static_cast<uint8_t>(spec.publisherFonts));
+  // Auto adds nothing, so clippings saved by upstream firmware keep matching.
   if (spec.writingMode != WritingMode::Auto) mix(static_cast<uint8_t>(spec.writingMode));
   return signature == 0 ? 1 : signature;
 }

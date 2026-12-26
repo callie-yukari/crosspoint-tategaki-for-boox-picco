@@ -238,10 +238,10 @@ class GfxRenderer {
   // drawing alone. Draw also turns the logical frame and clip 90 degrees clockwise,
   // so that x runs down the screen and y runs from its right edge to the left,
   // and sets fullwidth characters upright. See VerticalText.h.
-  enum class VerticalText : uint8_t { Off, Layout, Draw };
-  void setVerticalText(VerticalText mode);
-  VerticalText getVerticalText() const { return verticalText_; }
-  // Em of fullwidth characters in this style; half for superscript and ruby.
+  enum class VerticalMode : uint8_t { Off, Layout, Draw };
+  void setVerticalMode(VerticalMode mode);
+  VerticalMode getVerticalMode() const { return verticalMode_; }
+  // Em of fullwidth characters in this style; half for superscript, subscript and ruby.
   int verticalEm(int fontId, EpdFontFamily::Style style) const;
 
   // Fading fix control
@@ -435,10 +435,12 @@ class GfxRenderer {
   // resolved, complex scripts shaped) and `resolvedFontId` the font it draws in.
   // `shapedText`: `text` may hold shaping tokens; other text skips token handling.
   void drawVisualText(int fontId, int resolvedFontId, int x, int y, const char* text, bool shapedText, bool black,
-                      EpdFontFamily::Style style, int8_t tracking) const;
+                      EpdFontFamily::Style style, int8_t tracking, bool rotatedRun = false) const;
   int measureVisualText(int resolvedFontId, const char* text, bool shapedText, EpdFontFamily::Style style,
                         int8_t tracking, TextMeasureMode mode) const;
-  mutable VerticalText verticalText_ = VerticalText::Off;
+  int measureRun(int resolvedFontId, const char* text, bool shapedText, EpdFontFamily::Style style, int8_t tracking,
+                 TextMeasureMode mode) const;
+  VerticalMode verticalMode_ = VerticalMode::Off;
   void drawVerticalText(int fontId, int resolvedFontId, int x, int y, int baselineY, const char* text, bool black,
                         EpdFontFamily::Style style, int8_t tracking) const;
 

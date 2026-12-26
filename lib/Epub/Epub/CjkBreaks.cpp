@@ -2,7 +2,7 @@
 
 #include <Utf8.h>
 
-#include "../../GfxRenderer/VerticalText.h"
+#include "../../GfxRenderer/VerticalText.h"  // the small kana list
 #include "TokenBoundary.h"
 
 namespace CjkBreaks {
@@ -15,6 +15,9 @@ bool isJapaneseLineStartProhibited(const uint32_t cp) {
     case 0x303B:  // 〻
     case 0x301C:  // 〜
     case 0x301F:  // 〟
+    case 0x3035:  // 〵
+    case 0x309B:  // ゛
+    case 0x309C:  // ゜
     case 0x309D:  // ゝ
     case 0x309E:  // ゞ
     case 0x30A0:  // ゠
@@ -61,12 +64,6 @@ bool isJapaneseLineEndProhibited(const uint32_t cp) {
     default:
       return false;
   }
-}
-
-// Doubled dashes and ellipses stay together.
-bool isInseparablePair(const uint32_t left, const uint32_t right) {
-  return left == right &&
-         (left == 0x2014 || left == 0x2015 || left == 0x2025 || left == 0x2026 || (left >= 0x3033 && left <= 0x3035));
 }
 }  // namespace
 
@@ -142,7 +139,6 @@ bool isNoBreakAfterCjkPunctuation(const uint32_t cp) {
 }
 
 bool boundaryAllowsBreak(const uint32_t leftCp, const uint32_t rightCp) {
-  if (isInseparablePair(leftCp, rightCp)) return false;
   if (TokenBoundary::allowsBreakAfterExplicitHyphen(leftCp)) {
     return !isNoBreakBeforeCjkPunctuation(rightCp);
   }

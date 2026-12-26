@@ -350,11 +350,11 @@ class ChapterHtmlSlimParser {
   }
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
   void setPublisherFonts(const PublisherFonts mode) { publisherFonts = mode; }
-  // Lay out for vertical text (see VerticalLayout.h). Call before parsing.
-  void setVertical(const bool verticalBook) {
+  // Lay out for vertical text (see VerticalLayout.h). Call once, before parsing.
+  void enableVertical(const bool boxSidesAreScreenSides) {
     std::swap(viewportWidth, viewportHeight);
     vertical = true;
-    screenBoxSides = verticalBook;
+    screenBoxSides = boxSidesAreScreenSides;
     focusReadingEnabled = false;
   }
   bool isVertical() const { return vertical; }
