@@ -64,6 +64,9 @@
 | `Horizontal` | すべての本を横書きにする |
 | `Vertical` | すべての本を縦書きにする |
 
+ページ送りボタン（Picco では音量ボタン）の向きは、初期設定では横書きの本と同じです。
+縦書きの本だけ前後を入れ替えるには、`Settings > Controls` の `Side buttons` で `Reverse in Vertical Books` をオンにします。
+
 ### ビルド
 
 [pioarduino 版の PlatformIO Core](https://github.com/pioarduino/platformio-core) が必要です。
@@ -157,6 +160,8 @@ Choose a mode under `Settings > Reader > Writing Mode`.
 | `Auto` (default) | Japanese and Chinese books that turn pages from right to left are vertical |
 | `Horizontal` | All books are horizontal |
 | `Vertical` | All books are vertical |
+
+By default, the page-turn buttons (the volume buttons on the Picco) work the same way in vertical and horizontal books. To swap them in vertical books only, turn on `Reverse in Vertical Books` for `Side buttons` under `Settings > Controls`.
 
 ### Building
 
