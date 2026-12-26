@@ -89,3 +89,16 @@ TEST(VerticalPage, ScopeMapsTheScreenOffsetAndRestoresTheRenderer) {
   }
   EXPECT_EQ(renderer.getVerticalText(), GfxRenderer::VerticalText::Off);
 }
+
+TEST(JapaneseLineBreaks, MarksStayWithTheirNeighbours) {
+  const auto breaks = CjkBreaks::boundaryAllowsBreak;
+  EXPECT_TRUE(breaks(U'猫', U'は'));
+  for (const char32_t cp : U"ーっャゝ々・〜％") {
+    if (cp) EXPECT_FALSE(breaks(U'あ', cp)) << std::hex << static_cast<uint32_t>(cp);
+  }
+  for (const char32_t cp : U"〝￥〒") {
+    if (cp) EXPECT_FALSE(breaks(cp, U'あ')) << std::hex << static_cast<uint32_t>(cp);
+  }
+  EXPECT_FALSE(breaks(U'…', U'…'));
+  EXPECT_FALSE(breaks(U'―', U'―'));
+}

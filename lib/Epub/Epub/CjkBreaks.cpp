@@ -2,9 +2,73 @@
 
 #include <Utf8.h>
 
+#include "../../GfxRenderer/VerticalText.h"
 #include "TokenBoundary.h"
 
 namespace CjkBreaks {
+
+// The Japanese line breaking classes (JLREQ, JIS X 4051) that the switches below lack.
+namespace {
+bool isJapaneseLineStartProhibited(const uint32_t cp) {
+  switch (cp) {
+    case 0x3005:  // 々
+    case 0x303B:  // 〻
+    case 0x301C:  // 〜
+    case 0x301F:  // 〟
+    case 0x309D:  // ゝ
+    case 0x309E:  // ゞ
+    case 0x30A0:  // ゠
+    case 0x30FB:  // ・
+    case 0x30FC:  // ー
+    case 0x30FD:  // ヽ
+    case 0x30FE:  // ヾ
+    case 0x203C:  // ‼
+    case 0x2047:  // ⁇
+    case 0x2048:  // ⁈
+    case 0x2049:  // ⁉
+    case 0x00B0:  // °
+    case 0x2030:  // ‰
+    case 0x2032:  // ′
+    case 0x2033:  // ″
+    case 0x2103:  // ℃
+    case 0xFF05:  // ％
+    case 0xFF5E:  // ～
+    case 0xFF60:  // ｠
+    case 0xFF61:  // ｡
+    case 0xFF64:  // ､
+    case 0xFF65:  // ･
+    case 0xFF70:  // ｰ
+    case 0xFF9E:  // ﾞ
+    case 0xFF9F:  // ﾟ
+      return true;
+    default:
+      return verticalText::isSmallKana(cp);
+  }
+}
+
+bool isJapaneseLineEndProhibited(const uint32_t cp) {
+  switch (cp) {
+    case 0x301D:  // 〝
+    case 0xFF5F:  // ｟
+    case 0x0024:  // $
+    case 0x00A3:  // £
+    case 0x00A5:  // ¥
+    case 0x20AC:  // €
+    case 0x2116:  // №
+    case 0x3012:  // 〒
+    case 0xFFE5:  // ￥
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Doubled dashes and ellipses stay together.
+bool isInseparablePair(const uint32_t left, const uint32_t right) {
+  return left == right &&
+         (left == 0x2014 || left == 0x2015 || left == 0x2025 || left == 0x2026 || (left >= 0x3033 && left <= 0x3035));
+}
+}  // namespace
 
 bool isNoBreakBeforeCjkPunctuation(const uint32_t cp) {
   if (TokenBoundary::allowsBreakAfterExplicitHyphen(cp)) {
@@ -46,7 +110,7 @@ bool isNoBreakBeforeCjkPunctuation(const uint32_t cp) {
     case 0xFF5D:  // ｝
       return true;
     default:
-      return false;
+      return isJapaneseLineStartProhibited(cp);
   }
 }
 
@@ -73,11 +137,12 @@ bool isNoBreakAfterCjkPunctuation(const uint32_t cp) {
     case 0xFF5B:  // ｛
       return true;
     default:
-      return false;
+      return isJapaneseLineEndProhibited(cp);
   }
 }
 
 bool boundaryAllowsBreak(const uint32_t leftCp, const uint32_t rightCp) {
+  if (isInseparablePair(leftCp, rightCp)) return false;
   if (TokenBoundary::allowsBreakAfterExplicitHyphen(leftCp)) {
     return !isNoBreakBeforeCjkPunctuation(rightCp);
   }
