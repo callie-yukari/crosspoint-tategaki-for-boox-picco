@@ -76,26 +76,32 @@ struct PageTurnResult {
   bool fromTilt;
 };
 
-// verticalBook: the page keys follow the screen, so the left one moves on. Horizontal books in
-// right-to-left languages keep the usual keys.
+// True when a vertical book swaps the side keys. A layout that gives both keys the same
+// direction has no order to swap.
+inline bool sideButtonsReversed(const bool verticalBook) {
+  return verticalBook && SETTINGS.sideButtonReverseVertical &&
+         (SETTINGS.sideButtonLayout == CrossPointSettings::PREV_NEXT ||
+          SETTINGS.sideButtonLayout == CrossPointSettings::NEXT_PREV);
+}
+
 inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool verticalBook = false) {
   const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
-  const auto frontButtons = getFrontPageTurnButtons(input);
+  auto frontButtons = getFrontPageTurnButtons(input);
+  if (verticalBook && SETTINGS.frontButtonReverseVertical) std::swap(frontButtons.previous, frontButtons.next);
+  auto pageBack = MappedInputManager::Button::PageBack;
+  auto pageForward = MappedInputManager::Button::PageForward;
+  if (sideButtonsReversed(verticalBook)) std::swap(pageBack, pageForward);
   const auto pageButtonTriggered = [&](const MappedInputManager::Button button) {
     if (usePress) return input.wasPressed(button);
     return input.wasLongPressed(button, SKIP_HOLD_MS) || input.wasReleased(button);
   };
-  bool prev = tiltPrev ||
-              (pageButtonTriggered(MappedInputManager::Button::PageBack) || pageButtonTriggered(frontButtons.previous));
+  const bool prev = tiltPrev || pageButtonTriggered(pageBack) || pageButtonTriggered(frontButtons.previous);
   const bool powerTurn =
       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && input.wasPowerSingleClick();
-  bool next = tiltNext || pageButtonTriggered(MappedInputManager::Button::PageForward) ||
-              pageButtonTriggered(frontButtons.next);
-  if (verticalBook) std::swap(prev, next);
-  // The power and home buttons have no side, so they always move on.
-  next = next || powerTurn || input.homeButtonAction() == HomeButtonAction::NextPage;
+  const bool next = input.homeButtonAction() == HomeButtonAction::NextPage || tiltNext ||
+                    pageButtonTriggered(pageForward) || powerTurn || pageButtonTriggered(frontButtons.next);
   return {prev, next, tiltPrev || tiltNext};
 }
 
