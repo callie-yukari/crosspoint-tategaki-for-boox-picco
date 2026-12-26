@@ -66,34 +66,9 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 新しい Picco の一部はタッチ用の部品が異なり、本家 v2.1.0 とこのフォークではタッチ操作が動きません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
 
-## 仕組み
+## 仕様と仕組み
 
-縦書き専用の組版処理はありません。画面の幅と高さを入れ替えて本家の横書きの組版を行い、描画時に座標を右へ 90 度回転します。
-行分割、ルビ、表、罫線、括弧、長音記号、英文は、本家の処理をそのまま使います。
-次のものだけは、回転した座標の中で正立させます。
-
-- 漢字、仮名、全角英数字、`※` や `①` などの全角幅の記号
-- 1～2桁の半角数字（縦中横）
-- 句読点（字面の右上へ移動）と小書き仮名（右上へ少し移動）
-- 画像
-
-| ファイル | 内容 |
-| --- | --- |
-| `lib/GfxRenderer/VerticalText.h`（新規） | 文字の分類、画面と回転後の座標の変換 |
-| `lib/Epub/Epub/VerticalLayout.h`（新規） | 自動判定、CSS の辺の入れ替え、リンク座標の変換 |
-| `GfxRenderer::setVerticalMode()`、`drawVerticalText()` | 座標の回転と正立文字の描画 |
-| `Page.h` の `VerticalPageScope` | ページ描画時の切り替え |
-| `ChapterHtmlSlimParser::enableVertical()` | 組版領域の縦横の入れ替え |
-| `Section.cpp` | 縦書きの判定結果をパーサーへ渡す処理、キャッシュの版番号 |
-| `TextBlock::render()` | 傍線と取り消し線の位置 |
-| `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
-| `EpubReaderActivity::loop()`、`BaseTheme::drawStatusBar()` | タッチによるページ送りと進捗バーの向き |
-| `ReaderUtils::detectPageTurn()` | ページ送りボタンの向き |
-
-縦書き以外の変更は次の2点です。横書きにも適用されます。
-
-- 行頭・行末禁則の対象に、長音記号、小書き仮名、中黒などを追加
-- 段落が全角スペースで始まる場合は、字下げの設定を加えない
+縦書きの仕様、実装方法、変更したファイルは [vertical-writing-spec.md](vertical-writing-spec.md) にあります（日本語と英語）。
 
 ## 本家の更新を取り込むとき
 
@@ -105,12 +80,4 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 ## 制限
 
-- `Writing Mode` は、本を開いた画面の文字設定パネルからは変更できません。
-- 半角の `!?` や3桁以上の半角数字は、横に倒して表示します。
-- アラビア文字やインド系文字など、字形の合成が必要な文字は、横に倒して表示します。
-- 縦書きでは、ドロップキャップと Focus Reading を使いません。
-
-## `section.bin` と `book.bin` の追加項目
-
-- `section.bin`: ヘッダーに `writingMode`、各ページの先頭に `verticalWidth`（`u16`、0 は横書き）を追加
-- `book.bin`: メタデータの文字列の後に `pageProgressionRtl`（`bool`）を追加
+[仕様書の「既知の制限」](vertical-writing-spec.md#既知の制限)を参照してください。
