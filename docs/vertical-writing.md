@@ -33,7 +33,7 @@ CrossPoint 公式のサイトの書き込みページは Picco に対応して�
 - パソコン版の Chrome または Edge と、データ通信に対応した USB ケーブル
 - [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)に添付した `crosspoint-<版>-picco.bin`
 
-自分でビルドする場合だけ、`pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を使います。
+最初のリリースは準備中です。公開されるまで、または自分でビルドする場合は、`pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を使います。
 同じ場所にできる `firmware.factory.bin` は、アプリ以外の領域も含むため使いません。
 
 ### 書き込みモードにする方法

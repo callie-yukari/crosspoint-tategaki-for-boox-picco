@@ -43,6 +43,9 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 
 ### 書き込み
 
+> [!NOTE]
+> 最初のリリースは準備中です。公開されるまでは、[ビルド](#ビルド)の手順に沿ってご自身でビルドした `firmware.bin` をお使いください。
+
 [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、端末に合ったファームウェアをダウンロードします。
 [CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)で端末を選び、`Advanced options` の `Custom .bin` に指定します。
 
@@ -178,6 +181,9 @@ The [specification and implementation notes](../docs/vertical-writing-spec.md#ve
 ## Usage
 
 ### Flashing
+
+> [!NOTE]
+> The first release is not out yet. Until then, [build the firmware yourself](#building) and use `firmware.bin`.
 
 Download the file for your device from [Releases](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases).
 
