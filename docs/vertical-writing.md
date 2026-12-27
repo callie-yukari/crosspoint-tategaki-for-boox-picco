@@ -49,7 +49,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 2. <https://crosspointreader.com/debug> の `Back up full flash` で `Save full flash` を押し、端末を選びます。約25分かかります。
 3. 保存された `flash.bin` が 16,777,216 バイトであることを確認します。Wi-Fi の設定などを含む可能性があるため、公開しないでください。
 
-同じページの復元機能 `Restore full flash` の選択肢に、Picco はありません（2026年12月時点）。
+同じページの復元機能 `Restore full flash` の選択肢に、Picco はありません（2026年12月時点）。バックアップがあっても、簡単には純正に戻せません。
 
 ### 書き込み
 
