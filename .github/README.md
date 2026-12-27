@@ -12,7 +12,7 @@ CrossPoint 公式の v2.1.0 をもとにしています。
 > [!IMPORTANT]
 > **BOOX Picco での動作確認だけを目的とした、個人のプロジェクトです。**
 > CrossPoint 公式が対応しているほかの端末でも動く可能性はありますが、制作者が動作を確認したのは BOOX Picco だけです。
-> 配布している bin は Picco 専用です。ほかの端末で試す場合は、その端末向けにご自身でビルドしてください。
+> 現在配布している bin は、動作を確認した Picco 向けにビルドしたものです。ほかの端末で試す場合は、その端末向けにご自身でビルドしてください。
 > 動作は保証しません。書き込みは自己責任で行ってください。
 
 ## できること
@@ -129,7 +129,7 @@ The image at the top of this page was made by running this fork's rendering code
 > [!IMPORTANT]
 > **This is a personal project, meant only for trying vertical writing on the BOOX Picco.**
 > It may also run on the other devices that the official CrossPoint supports, but the author has tested it only on the BOOX Picco.
-> The released firmware file is for the Picco only. To try another device, build the firmware for that device yourself.
+> The released firmware file is currently built for the Picco, the device it has been tested on. To try another device, build the firmware for that device yourself.
 > There is no warranty. Flash it at your own risk.
 
 ## Features
