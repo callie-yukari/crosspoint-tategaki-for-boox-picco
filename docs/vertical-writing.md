@@ -1,6 +1,6 @@
 # 縦書き（このフォークの独自機能）
 
-本家 [crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader) に、日本語の縦書き表示を追加したものです。
+CrossPoint 公式の [crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader) に、日本語の縦書き表示を追加したものです。
 機能の内容は [crosspoint-jp](https://github.com/zrn-ns/crosspoint-jp)（MIT、Copyright (c) 2025 Dave Allie、Copyright (c) 2025 aBER）の縦書きを参考にしています。
 
 ## 使い方
@@ -24,7 +24,7 @@
 
 ## Picco への書き込み
 
-本家のサイトの書き込みページは Picco に対応しており、このフォークの bin ファイルも書き込めます。
+CrossPoint 公式のサイトの書き込みページは Picco に対応しており、このフォークの bin ファイルも書き込めます。
 アプリの領域（`0xE0000` から始まる `ota_0`）だけを書き換え、ブートローダー、パーティションテーブル、純正の復旧領域は変更しません。
 純正のアプリは同じ領域にあるため、上書きされます。
 
@@ -43,7 +43,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 ### 純正ファームウェアのバックアップ（任意）
 
-純正に戻す可能性がある場合は、最初の書き込みの前に行います。本家のサイトに Picco の純正ファームウェアはありません。
+純正に戻す可能性がある場合は、最初の書き込みの前に行います。CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
 
 1. Picco を書き込みモードにします。
 2. <https://crosspointreader.com/debug> の `Back up full flash` で `Save full flash` を押し、端末を選びます。約25分かかります。
@@ -64,18 +64,18 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 ### タッチ操作が効かない場合
 
-新しい Picco の一部はタッチ用の部品が異なり、本家 v2.1.0 とこのフォークではタッチ操作が動きません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
+新しい Picco の一部はタッチ用の部品が異なり、CrossPoint 公式 v2.1.0 とこのフォークではタッチ操作が動きません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
 
 ## 仕様と仕組み
 
 縦書きの仕様、実装方法、変更したファイルは [vertical-writing-spec.md](vertical-writing-spec.md) にあります（日本語と英語）。
 
-## 本家の更新を取り込むとき
+## CrossPoint 公式の更新を取り込むとき
 
-1. 本家を `upstream` として登録し、`git fetch upstream --tags` を実行します。
+1. CrossPoint 公式のリポジトリを `upstream` として登録し、`git fetch upstream --tags` を実行します。
 2. 作業用ブランチで、取り込みたいタグを `git merge` します。
 3. `SECTION_FILE_VERSION` と `BOOK_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
-   本家と番号が重ならないように、それぞれ 120 と 112 から始めています。
+   CrossPoint 公式と番号が重ならないように、それぞれ 120 と 112 から始めています。
 4. `.github/workflows/release.yml` が競合した場合は、削除のままにします。このフォークでは `release-picco.yml` を使います。
 5. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。
 

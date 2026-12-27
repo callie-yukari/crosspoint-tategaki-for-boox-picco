@@ -38,7 +38,7 @@ CrossPoint 公式にない機能のうち、縦書きと日本語の文字組み
 CrossPoint 公式の README も書き換えず、このファイルを別に置いています。
 
 詳しい仕様、その仕様にした理由、変更したファイルは、[縦書きの仕様と実装方法](../docs/vertical-writing-spec.md)にまとめています。
-CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](../docs/vertical-writing.md#本家の更新を取り込むとき) にあります。
+CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](../docs/vertical-writing.md#crosspoint-公式の更新を取り込むとき) にあります。
 
 ## 使い方
 

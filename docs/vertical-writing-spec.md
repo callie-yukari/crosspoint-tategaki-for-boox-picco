@@ -6,7 +6,7 @@
 CrossPoint やほかの電子書籍リーダーに、縦書きを独自に実装したい開発者を対象にしています。
 使い方と書き込みの手順は [vertical-writing.md](vertical-writing.md) にあります。
 
-内容は、本家 v2.1.0 を土台にしたこのフォークのコードに基づきます。
+内容は、CrossPoint 公式 v2.1.0 を土台にしたこのフォークのコードに基づきます。
 表示はパソコン上で描画処理を実行して確認しました。
 BOOX Picco の実機では、全体の表示とフリガナを確認しています。ほかの端末では動作を確認していません。
 
@@ -49,7 +49,7 @@ BOOX Picco の実機では、全体の表示とフリガナを確認していま
 | `Draw` | 縦書き | あり | ページの描画 |
 
 `Draw` では、クリップ領域も同時に回転します。
-本家の描画処理は画面の向きの設定に対応しているため、向きの値を1段階変えるだけで回転できました。
+CrossPoint 公式の描画処理は画面の向きの設定に対応しているため、向きの値を1段階変えるだけで回転できました。
 状態は、スコープを抜けると元に戻るクラスで切り替えます。描画の途中で処理を終えても、メニューなどが回転したまま残ることはありません。
 
 ## 縦書きにする本の判定
@@ -116,7 +116,7 @@ CSS の `text-combine-upright` は参照しません。
 
 ### 禁則処理
 
-行分割は本家の処理を使い、行頭・行末に置けない文字の表を [日本語組版処理の要件](https://www.w3.org/TR/jlreq/) などに沿って補いました。横書きの本にも適用されます。
+行分割は CrossPoint 公式の処理を使い、行頭・行末に置けない文字の表を [日本語組版処理の要件](https://www.w3.org/TR/jlreq/) などに沿って補いました。横書きの本にも適用されます。
 
 - 行頭禁則に追加した主な文字: `ー`、小書き仮名、`・`、`々`、`ゝ`、`〜`、`‼`、`℃`、`％`、半角の `｡､･`
 - 行末禁則に追加した主な文字: `〝`、`￥`、`$`、`№`、`〒`
@@ -134,7 +134,7 @@ CSS の `text-combine-upright` は参照しません。
 
 フリガナは、親文字の半分の大きさで行の右側に置きます。
 横書きで親文字の上に置いたものが、回転によって右側に移ります。
-親文字との位置合わせ、長いフリガナのはみ出しの処理、フリガナの途中で行を分けない処理は、本家と同じです。
+親文字との位置合わせ、長いフリガナのはみ出しの処理、フリガナの途中で行を分けない処理は、CrossPoint 公式と同じです。
 フリガナの文字にも、正立、小書き仮名の移動、`ー` の回転を適用します。
 フリガナがある行だけ行の幅が広がるため、行の間隔が一定にならない場合があります。
 
@@ -201,7 +201,7 @@ CrossPoint は、組版の結果をファイルに保存して再利用します
 | `section.bin` の各ページの先頭 | `verticalWidth`（`u16`、0 は横書き） | ページの向きと回転の基準 |
 
 ページ自体に向きを記録しているため、描画時に設定や本の情報を参照する必要はありません。
-版番号は、本家と重ならないように離れた値から始めています。
+版番号は、CrossPoint 公式と重ならないように離れた値から始めています。
 
 ## 参考にした部分と独自に決めた部分
 
@@ -225,8 +225,8 @@ CrossPoint は、組版の結果をファイルに保存して再利用します
 
 ## 採用しなかった方式
 
-- **縦書き専用の組版処理**: 字間や行の組み方を縦書きに合わせて細かく調整できます。一方で、フリガナ、表、行分割などを横書きとは別に実装し、本家の更新のたびに両方を保守する必要があります。このフォークは、本家の更新を取り込みやすいことを優先しました。
-- **フォントの縦書き用字形（OpenType の `vert`）**: 約物の形と位置は最も正確になります。ただし、本家のフォント形式には縦書き用字形が含まれないため、フォント形式の拡張と、利用者によるフォントの再作成が必要です。
+- **縦書き専用の組版処理**: 字間や行の組み方を縦書きに合わせて細かく調整できます。一方で、フリガナ、表、行分割などを横書きとは別に実装し、CrossPoint 公式の更新のたびに両方を保守する必要があります。このフォークは、CrossPoint 公式の更新を取り込みやすいことを優先しました。
+- **フォントの縦書き用字形（OpenType の `vert`）**: 約物の形と位置は最も正確になります。ただし、CrossPoint 公式のフォント形式には縦書き用字形が含まれないため、フォント形式の拡張と、利用者によるフォントの再作成が必要です。
 - **縦書き専用の設定**: 文字サイズや行間を縦書きだけ変えられます。一方で設定項目が大幅に増えるため、共通にしました。
 
 ## 既知の制限
@@ -290,7 +290,7 @@ This document describes how vertical writing (tategaki) behaves in this fork, wh
 It is written for developers who want to add vertical writing to CrossPoint or to another e-reader on their own.
 Usage and flashing instructions are in [vertical-writing.md](vertical-writing.md) (in Japanese).
 
-The content follows the code of this fork, which is based on upstream v2.1.0.
+The content follows the code of this fork, which is based on the official CrossPoint v2.1.0.
 The output was checked by running the rendering code on a computer.
 On a real BOOX Picco, the overall appearance and furigana have been checked. No other device has been tested.
 
@@ -333,7 +333,7 @@ The renderer has three states.
 | `Draw` | Vertical | Yes | Drawing a page |
 
 `Draw` also turns the clip rectangle.
-The upstream renderer already supports screen orientations, so the rotation only required moving the orientation value by one step.
+CrossPoint's renderer already supports screen orientations, so the rotation only required moving the orientation value by one step.
 The state is set by a scope object that restores the previous state when it is destroyed. Even if drawing ends early, menus are never left rotated.
 
 ## Which books are vertical
@@ -399,7 +399,7 @@ Only the drawing position changes, so advances and line breaks are not affected.
 
 ### Line breaking rules (kinsoku)
 
-Line breaking uses the upstream code. The tables of characters that may not start or end a line were extended, mainly following [Requirements for Japanese Text Layout](https://www.w3.org/TR/jlreq/). This also applies to horizontal books.
+Line breaking uses the official CrossPoint code. The tables of characters that may not start or end a line were extended, mainly following [Requirements for Japanese Text Layout](https://www.w3.org/TR/jlreq/). This also applies to horizontal books.
 
 - Main additions that may not start a line: `ー`, small kana, `・`, `々`, `ゝ`, `〜`, `‼`, `℃`, `％`, halfwidth `｡､･`
 - Main additions that may not end a line: `〝`, `￥`, `$`, `№`, `〒`
@@ -417,7 +417,7 @@ If a paragraph starts with an ideographic space, the indent setting is not appli
 
 Furigana is set at half the size of the base text, on the right side of the line.
 The horizontal layout places it above the base text, and the rotation moves it to the right.
-Alignment with the base text, handling of furigana longer than its base, and keeping a ruby group on one line are the same as upstream.
+Alignment with the base text, handling of furigana longer than its base, and keeping a ruby group on one line are the same as in the official CrossPoint.
 The rules for upright characters, small kana, and rotating `ー` also apply to furigana.
 Only lines with furigana become wider, so the space between lines may not be uniform.
 
@@ -484,7 +484,7 @@ CrossPoint saves layout results to files and reuses them. Vertical writing adds 
 | Start of each page in `section.bin` | `verticalWidth` (`u16`, 0 for horizontal) | Direction of the page and origin of the rotation |
 
 Because each page records its own direction, drawing does not need to look at the settings or the book.
-Version numbers start from values far from those of upstream so that they do not collide.
+Version numbers start from values far from those of the official CrossPoint so that they do not collide.
 
 ## What was adopted and what was decided here
 
@@ -508,8 +508,8 @@ The table compares this fork with commit `e38baecc` of that project.
 
 ## Alternatives not used
 
-- **A separate vertical layout engine**: It allows spacing and line composition to be tuned for vertical text. However, furigana, tables, and line breaking must be implemented separately from horizontal text, and both versions must be maintained with every upstream update. This fork gives priority to easy merging of upstream updates.
-- **Vertical glyphs in the font (OpenType `vert`)**: They give the most accurate shape and position for punctuation. However, the upstream font format does not contain them, so the format would have to be extended and users would have to rebuild their fonts.
+- **A separate vertical layout engine**: It allows spacing and line composition to be tuned for vertical text. However, furigana, tables, and line breaking must be implemented separately from horizontal text, and both versions must be maintained with every update from the official CrossPoint. This fork gives priority to easy merging of those updates.
+- **Vertical glyphs in the font (OpenType `vert`)**: They give the most accurate shape and position for punctuation. However, CrossPoint's font format does not contain them, so the format would have to be extended and users would have to rebuild their fonts.
 - **Separate settings for vertical text**: They would allow a different font size or line spacing in vertical books only. They would also add many settings, so the settings are shared.
 
 ## Known limitations
