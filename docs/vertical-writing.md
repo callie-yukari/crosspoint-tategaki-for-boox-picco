@@ -1,7 +1,7 @@
 # 縦書き（このフォークの独自機能）
 
 本家 [crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader) に、日本語の縦書き表示を追加したものです。
-機能の内容は [crosspoint-jp](https://github.com/zrn-ns/crosspoint-jp)（MIT、Copyright (c) 2025 Dave Allie）の縦書きを参考にしています。
+機能の内容は [crosspoint-jp](https://github.com/zrn-ns/crosspoint-jp)（MIT、Copyright (c) 2025 Dave Allie、Copyright (c) 2025 aBER）の縦書きを参考にしています。
 
 ## 使い方
 

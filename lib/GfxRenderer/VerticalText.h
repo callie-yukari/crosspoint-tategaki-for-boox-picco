@@ -88,8 +88,8 @@ constexpr bool isSmallKana(const uint32_t cp) {
 }
 
 // Offset of a small kana toward the upper right, in percent of the em. The values
-// come from crosspoint-jp (MIT, Copyright (c) 2025 Dave Allie), which measured them
-// against the 'vert' glyphs of seven typefaces.
+// come from crosspoint-jp (MIT, Copyright (c) 2025 Dave Allie, Copyright (c) 2025 aBER),
+// which measured them against the 'vert' glyphs of seven typefaces.
 constexpr int SMALL_KANA_RIGHT_PERCENT = 11;
 constexpr int SMALL_KANA_UP_PERCENT = 10;
 
