@@ -92,7 +92,9 @@ namespace {
 // v78: text-transform changes the stored text.
 // v79: Keep closing punctuation attached after explicit hyphens and em dashes.
 // v80: Small caps measure with a smaller font size when one exists.
-constexpr uint8_t SECTION_FILE_VERSION = 80;
+// Vertical writing fork: numbered from 120 to stay clear of upstream's versions. When a merge
+// conflicts here, keep this number plus 1 (docs/vertical-writing.md).
+constexpr uint8_t SECTION_FILE_VERSION = 120;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
@@ -110,11 +112,25 @@ constexpr uint8_t SECTION_FILE_INCOMPLETE_VERSION = 0;
 // only fails (noisily, via the block-decode error path) when a page is loaded.
 // Derived so the pairing can't be forgotten: 0xFE for v28, 0xFD for v29, ...
 constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xFE - (SECTION_FILE_VERSION - 28);
+static_assert(SECTION_FILE_PARTIAL_VERSION > SECTION_FILE_VERSION, "The two sequences have met");
 constexpr uint32_t HEADER_SIZE = sizeof(uint8_t) + sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(uint8_t) +
                                  sizeof(uint16_t) + sizeof(uint16_t) + sizeof(uint16_t) + sizeof(bool) + sizeof(bool) +
                                  sizeof(uint8_t) + sizeof(bool) + sizeof(uint32_t) + sizeof(uint32_t) +
                                  sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(int8_t) +
-                                 sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint8_t);
+                                 sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint8_t);
+
+// Measures lines for a vertical page while alive.
+class VerticalLayoutScope {
+  GfxRenderer& renderer;
+
+ public:
+  VerticalLayoutScope(GfxRenderer& renderer, const bool vertical) : renderer(renderer) {
+    if (vertical) renderer.setVerticalMode(GfxRenderer::VerticalMode::Layout);
+  }
+  ~VerticalLayoutScope() { renderer.setVerticalMode(GfxRenderer::VerticalMode::Off); }
+  VerticalLayoutScope(const VerticalLayoutScope&) = delete;
+  VerticalLayoutScope& operator=(const VerticalLayoutScope&) = delete;
+};
 }  // namespace
 
 // Out-of-line so the unique_ptr<ChapterHtmlSlimParser> in BuildContext can be
@@ -164,7 +180,8 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
                                    sizeof(spec.embeddedStyle) + sizeof(spec.imageRendering) +
                                    sizeof(spec.focusReadingEnabled) + sizeof(spec.characterSpacing) +
                                    sizeof(spec.wordSpacingPercent) + sizeof(spec.publisherFonts) + sizeof(uint32_t) +
-                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t),
+                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) +
+                                   sizeof(spec.writingMode),
                 "Header size mismatch");
   // Written as the incomplete sentinel; finalizeBuild() patches it to
   // SECTION_FILE_VERSION as the last step, committing the file.
@@ -183,6 +200,7 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, spec.characterSpacing);
   serialization::writePod(file, spec.wordSpacingPercent);
   serialization::writePod(file, spec.publisherFonts);
+  serialization::writePod(file, spec.writingMode);
   serialization::writePod(file, pageCount);  // Placeholder for page count (will be initially 0, patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for LUT offset (patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for anchor map offset (patched later)
@@ -223,6 +241,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     int8_t fileCharacterSpacing;
     uint8_t fileWordSpacingPercent;
     PublisherFonts filePublisherFonts;
+    WritingMode fileWritingMode;
     serialization::readPod(file, fileFontId);
     serialization::readPod(file, fileLineCompression);
     serialization::readPod(file, fileExtraParagraphSpacing);
@@ -237,6 +256,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     serialization::readPod(file, fileCharacterSpacing);
     serialization::readPod(file, fileWordSpacingPercent);
     serialization::readPod(file, filePublisherFonts);
+    serialization::readPod(file, fileWritingMode);
 
     if (spec.fontId != fileFontId || spec.lineCompression != fileLineCompression ||
         spec.extraParagraphSpacing != fileExtraParagraphSpacing ||
@@ -245,7 +265,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
         spec.hyphenationEnabled != fileHyphenationEnabled || spec.embeddedStyle != fileEmbeddedStyle ||
         spec.imageRendering != fileImageRendering || spec.focusReadingEnabled != fileFocusReadingEnabled ||
         spec.characterSpacing != fileCharacterSpacing || spec.wordSpacingPercent != fileWordSpacingPercent ||
-        spec.publisherFonts != filePublisherFonts) {
+        spec.publisherFonts != filePublisherFonts || spec.writingMode != fileWritingMode) {
       file.close();
       LOG_ERR("SCT", "Deserialization failed: Parameters do not match");
       clearCache();
@@ -501,10 +521,16 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
   ctx->parser->setTextSpacing(spec.characterSpacing, spec.wordSpacingPercent);
   ctx->parser->setParagraphIndentSpaces(spec.paragraphIndentSpaces);
   ctx->parser->setPublisherFonts(spec.publisherFonts);
+  if (epub->isVertical(spec.writingMode)) {
+    // A book made for vertical reading names CSS box sides by screen side.
+    const bool madeForVertical = epub->isVertical(WritingMode::Auto);
+    ctx->parser->enableVertical(madeForVertical);
+  }
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
   build_ = std::move(ctx);
 
+  const VerticalLayoutScope verticalScope(renderer, build_->parser->isVertical());
   if (!build_->parser->beginParse()) {
     LOG_ERR("SCT", "Failed to begin parse");
     abandonBuild();
@@ -523,6 +549,7 @@ bool Section::buildSomeMore(const int maxPages, bool (*yieldNow)()) {
   // pageCount stays pinned at the partial's watermark until the build passes it, which
   // would otherwise turn one "small" chunk into a blocking rebuild of the whole watermark.
   const int startCount = builtPageCount_;
+  const VerticalLayoutScope verticalScope(renderer, build_->parser->isVertical());
   for (;;) {
     const auto status = build_->parser->parseStep();
     if (status == ChapterHtmlSlimParser::ParseStatus::Error) {

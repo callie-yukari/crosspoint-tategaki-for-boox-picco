@@ -14,7 +14,9 @@
 #include "FsHelpers.h"
 
 namespace {
-constexpr uint8_t BOOK_CACHE_VERSION = 11;  // v11: TOC titles stored without soft hyphens
+// Vertical writing fork: numbered from 112 to stay clear of upstream's versions. When a merge
+// conflicts here, keep this number plus 1 (docs/vertical-writing.md).
+constexpr uint8_t BOOK_CACHE_VERSION = 112;  // page progression direction
 constexpr char bookBinFile[] = "/book.bin";
 constexpr char tmpSpineBinFile[] = "/spine.bin.tmp";
 constexpr char tmpTocBinFile[] = "/toc.bin.tmp";
@@ -203,7 +205,7 @@ bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMeta
       sizeof(BOOK_CACHE_VERSION) + /* LUT Offset */ sizeof(uint32_t) + sizeof(spineCount) + sizeof(tocCount);
   const uint32_t metadataSize = metadata.title.size() + metadata.author.size() + metadata.language.size() +
                                 metadata.coverItemHref.size() + metadata.textReferenceHref.size() +
-                                sizeof(uint32_t) * 5;
+                                sizeof(uint32_t) * 5 + sizeof(metadata.pageProgressionRtl);
   const uint32_t lutSize = sizeof(uint32_t) * spineCount + sizeof(uint32_t) * tocCount;
   const uint32_t lutOffset = headerASize + metadataSize;
 
@@ -218,6 +220,7 @@ bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMeta
   serialization::writeString(bookOut, metadata.language);
   serialization::writeString(bookOut, metadata.coverItemHref);
   serialization::writeString(bookOut, metadata.textReferenceHref);
+  serialization::writePod(bookOut, metadata.pageProgressionRtl);
 
   // Loop through spine entries, writing LUT positions
   spineIn.seek(0);
@@ -485,6 +488,8 @@ bool BookMetadataCache::readProgressSizes(const std::string& cachePath, uint16_t
         length > lut - file.position() || !file.seek(file.position() + length))
       return false;
   }
+  bool pageProgressionRtl = false;
+  if (!serialization::tryReadPod(file, pageProgressionRtl)) return false;
   const uint64_t start = uint64_t(lut) + (uint32_t(count) + toc) * sizeof(uint32_t);
   if (file.position() != lut || start > size) return false;
   const auto readSize = [&](uint16_t index, uint32_t& value) {
@@ -539,7 +544,7 @@ bool BookMetadataCache::load() {
       !serialization::tryReadString(bookFile, coreMetadata.language, lutOffset) ||
       !serialization::tryReadString(bookFile, coreMetadata.coverItemHref, lutOffset) ||
       !serialization::tryReadString(bookFile, coreMetadata.textReferenceHref, lutOffset) ||
-      bookFile.position() != lutOffset) {
+      !serialization::tryReadPod(bookFile, coreMetadata.pageProgressionRtl) || bookFile.position() != lutOffset) {
     return rejectCache();
   }
 

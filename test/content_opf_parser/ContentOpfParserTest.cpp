@@ -294,3 +294,14 @@ TEST(ContentOpfParserCover, ReadingParserStillOpensManifestCache) {
   EXPECT_EQ(Storage.writeOpens, 1);
   EXPECT_EQ(Storage.readOpens, 1);
 }
+
+TEST(ContentOpfParserSpine, ReadsPageProgressionDirection) {
+  for (const auto& [attribute, expected] : {std::pair{R"( page-progression-direction="rtl")", true},
+                                            {R"( page-progression-direction="ltr")", false},
+                                            {"", false}}) {
+    const std::string xml = std::string("<package><spine toc=\"ncx\"") + attribute + "></spine></package>";
+    ContentOpfParser parser("", "", xml.size(), nullptr);
+    parse(parser, xml);
+    EXPECT_EQ(parser.pageProgressionRtl, expected) << attribute;
+  }
+}

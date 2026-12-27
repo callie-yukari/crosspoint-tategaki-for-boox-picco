@@ -192,3 +192,20 @@ TEST(BookMetadataCacheToc, TitleIsStoredWithoutSoftHyphens) {
   ASSERT_TRUE(cache.load());
   EXPECT_EQ(cache.getTocEntry(0).title, "Cap\xC3\xADtulo 1 caf\xC3\xA9");
 }
+
+TEST(BookMetadataCacheCore, KeepsPageProgressionDirection) {
+  for (const bool rtl : {false, true}) {
+    const ScopedTempDir tempDir;
+    zipEntrySizes.clear();
+    zipEntrySizes[chapterHref(0)] = 1000;
+    BookMetadataCache cache(tempDir.path().string());
+    ASSERT_TRUE(cache.beginWrite() && cache.beginContentOpfPass());
+    cache.createSpineEntry(chapterHref(0));
+    ASSERT_TRUE(cache.endContentOpfPass() && cache.beginTocPass() && cache.endTocPass() && cache.endWrite());
+    BookMetadataCache::BookMetadata metadata;
+    metadata.pageProgressionRtl = rtl;
+    ASSERT_TRUE(cache.buildBookBin("book.epub", metadata));
+    ASSERT_TRUE(cache.load());
+    EXPECT_EQ(cache.coreMetadata.pageProgressionRtl, rtl);
+  }
+}

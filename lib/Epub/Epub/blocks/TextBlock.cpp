@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "../../../../src/fontIds.h"
+#include "../../../GfxRenderer/VerticalText.h"
 #include "../CjkBreaks.h"
 
 size_t TextBlock::arenaSize(const uint16_t wordCount, const bool hasFocus, const uint16_t textBytes,
@@ -501,6 +502,13 @@ void TextBlock::render(const GfxRenderer& renderer, const int sectionFontId, con
             height = (height * 3 + 3) / 4;
           }
           offset = -std::max(1, height / 2);
+        }
+        if (renderer.getVerticalMode() == GfxRenderer::VerticalMode::Draw) {
+          // Vertical lines are marked on the right side, and struck through the middle of the em box.
+          const int em = renderer.verticalEm(wordFont, currentStyle);
+          constexpr int LINE_THICKNESS = 2;  // as drawn by flushDecoration
+          offset = line.style == EpdFontFamily::STRIKETHROUGH ? -verticalText::emMiddle(em)
+                                                              : -verticalText::emAscent(em) - LINE_THICKNESS;
         }
         const int lineY = wordY + wordAscender + offset;
         if (line.active() && line.yPos != lineY) {

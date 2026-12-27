@@ -767,6 +767,8 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
   }
   if (blockStyle.textIndentDefined && blockStyle.textIndent < 0) return blockStyle.textIndent;
   if (paragraphIndentSpaces == 0) return 0;
+  // Japanese books often indent with an ideographic space already; don't indent twice.
+  if (!words.empty() && firstCodepoint(wordAt(0)) == 0x3000) return 0;
   return scaleSpace(renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR), wordSpacingPercent) * paragraphIndentSpaces;
 }
 // Consumes data to minimize memory usage

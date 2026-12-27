@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Epub/BookMetadataCache.h"
+#include "Epub/ReaderRenderSpec.h"
 #include "Epub/css/CssParser.h"
 
 class ZipFile;
@@ -79,6 +80,8 @@ class Epub {
   const std::string& getTitle() const;
   const std::string& getAuthor() const;
   const std::string& getLanguage() const;
+  // Whether this book is set vertically under the reader's writing mode setting.
+  bool isVertical(WritingMode mode) const;
   std::string getCoverBmpPath(bool cropped = false, bool originalThresholds = false) const;
   bool generateCoverBmp(bool cropped = false, bool originalThresholds = false) const;
   std::string getThumbBmpPath() const;

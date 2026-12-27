@@ -15,6 +15,9 @@ inline int horizontalIndex(const int selected, const int count, const bool leftP
   return std::clamp(selected + (readingOrderRtl ? -direction : direction), 0, count - 1);
 }
 
+// Vertical text: swaps the axes, so that code written for rows works on columns.
+inline Rect transposed(const Rect rect) { return Rect{rect.y, rect.x, rect.height, rect.width}; }
+
 inline int keepVisible(const int position, const int extent, const int start, const int size) {
   return position < start ? start - position : std::min(0, start + size - position - extent);
 }

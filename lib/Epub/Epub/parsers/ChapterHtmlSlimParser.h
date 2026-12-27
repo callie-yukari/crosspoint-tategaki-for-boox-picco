@@ -63,6 +63,8 @@ class ChapterHtmlSlimParser {
   uint8_t paragraphAlignment;
   uint16_t viewportWidth;
   uint16_t viewportHeight;
+  bool vertical = false;
+  bool screenBoxSides = false;  // vertical book: CSS box sides are screen sides
   bool hyphenationEnabled;
   bool focusReadingEnabled;
   const CssParser* cssParser;
@@ -348,6 +350,14 @@ class ChapterHtmlSlimParser {
   }
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
   void setPublisherFonts(const PublisherFonts mode) { publisherFonts = mode; }
+  // Lay out for vertical text (see VerticalLayout.h). Call once, before parsing.
+  void enableVertical(const bool boxSidesAreScreenSides) {
+    std::swap(viewportWidth, viewportHeight);
+    vertical = true;
+    screenBoxSides = boxSidesAreScreenSides;
+    focusReadingEnabled = false;
+  }
+  bool isVertical() const { return vertical; }
 
   // One-shot parse: builds every page before returning (begin + step* + finish).
   bool parseAndBuildPages();

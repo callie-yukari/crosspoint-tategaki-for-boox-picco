@@ -5,6 +5,9 @@
 // reader font wherever the book uses its body font.
 enum class PublisherFonts : uint8_t { Off = 0, Accents = 1, All = 2 };
 
+// Auto sets Japanese and Chinese books that turn their pages right to left vertically.
+enum class WritingMode : uint8_t { Auto = 0, Horizontal = 1, Vertical = 2 };
+
 // The resolved text-rendering configuration a reader hands to the layout
 // engine. Section-cache validation keys on every field: a section file built
 // with a different spec is discarded and rebuilt.
@@ -29,6 +32,7 @@ struct ReaderRenderSpec {
   uint8_t imageRendering = 0;
   bool focusReadingEnabled = false;
   PublisherFonts publisherFonts = PublisherFonts::Off;
+  WritingMode writingMode = WritingMode::Auto;
 };
 
 // Stable signature for clipping anchors. Page-local word ordinals are valid
@@ -55,5 +59,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(spec.imageRendering);
   mix(spec.focusReadingEnabled);
   mix(static_cast<uint8_t>(spec.publisherFonts));
+  // Auto adds nothing, so clippings saved by upstream firmware keep matching.
+  if (spec.writingMode != WritingMode::Auto) mix(static_cast<uint8_t>(spec.writingMode));
   return signature == 0 ? 1 : signature;
 }

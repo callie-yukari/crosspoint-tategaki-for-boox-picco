@@ -2,10 +2,17 @@ name: Compile Release
 
 # Build and attach firmware only after a release is published. The release tag
 # supplies both the source revision and the version in each asset name.
+#
+# Tags in this fork look like v<CrossPoint version>-tategaki.<number>. A pull
+# request that changes the paths below runs the same builds without publishing.
 
 on:
   release:
     types: [published]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/build_release_license.py
 
 permissions:
   contents: read
@@ -53,17 +60,20 @@ jobs:
           ref: ${{ github.event.release.tag_name }}
           submodules: recursive
 
-      - name: Validate release version
+      - name: Set the firmware version from the tag
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="${RELEASE_TAG#v}"
+          set -euo pipefail
           configured_version="$(sed -n 's/^version = //p' platformio.ini | head -n1)"
-          if [ "${{ github.event.release.prerelease }}" = "true" ]; then
-            test "$version" = "${configured_version}rc"
-          else
-            test "$version" = "$configured_version"
+          tag="${RELEASE_TAG:-v${configured_version}-tategaki.0}"  # pull requests have no tag
+          if [[ ! "$tag" =~ ^v${configured_version//./\\.}-tategaki\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like v${configured_version}-tategaki.1, but is ${tag}"
+            exit 1
           fi
+          version="${tag#v}"
+          sed -i "s/^version = .*/version = ${version}/" platformio.ini
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v6
         with:
@@ -116,11 +126,10 @@ jobs:
         id: asset
         env:
           PIO_ENV: ${{ github.event.release.prerelease && matrix.rc_env || matrix.release_env }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="${RELEASE_TAG#v}"
-          asset="crosspoint-${version}-${{ matrix.device }}.bin"
+          asset="crosspoint-${VERSION}-${{ matrix.device }}.bin"
           cp ".pio/build/${PIO_ENV}/firmware.bin" "$asset"
+          grep -aqF "$VERSION" "$asset"
           echo "name=$asset" >> "$GITHUB_OUTPUT"
 
       - name: Prepare license asset
@@ -148,6 +157,7 @@ jobs:
           compression-level: 0
 
   publish-release:
+    if: github.event_name == 'release'
     needs: build-release
     runs-on: ubuntu-latest
     permissions:
@@ -177,5 +187,6 @@ jobs:
           done
           test "$(find dist -maxdepth 1 -type f -name 'crosspoint-*.bin' | wc -l)" -eq 10
           test -s dist/LICENSE
-          gh release upload "$RELEASE_TAG" dist/crosspoint-*.bin dist/LICENSE \
+          (cd dist && sha256sum crosspoint-*.bin > SHA256SUMS)
+          gh release upload "$RELEASE_TAG" dist/crosspoint-*.bin dist/LICENSE dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --clobber

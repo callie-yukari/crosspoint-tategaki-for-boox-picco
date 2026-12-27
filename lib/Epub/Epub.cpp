@@ -21,6 +21,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Epub/VerticalLayout.h"
 #include "Epub/parsers/ContainerParser.h"
 #include "Epub/parsers/ContentOpfParser.h"
 #include "Epub/parsers/TocNavParser.h"
@@ -160,6 +161,7 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
     return true;
   }
 
+  bookMetadata.pageProgressionRtl = opfParser.pageProgressionRtl;
   bookMetadata.coverItemHref = opfParser.coverItemHref;
   if (noCoverPathFound) *noCoverPathFound = opfParser.coverItemHref.empty() && opfParser.guideCoverPageHref.empty();
 
@@ -845,6 +847,12 @@ const std::string& Epub::getLanguage() const {
   static std::string blank;
   if (!bookMetadataCache || !bookMetadataCache->isLoaded()) return blank;
   return bookMetadataCache->coreMetadata.language;
+}
+
+bool Epub::isVertical(const WritingMode mode) const {
+  const bool loaded = bookMetadataCache && bookMetadataCache->isLoaded();
+  return verticalLayout::isVerticalBook(mode, loaded && bookMetadataCache->coreMetadata.pageProgressionRtl,
+                                        getLanguage());
 }
 
 std::string Epub::getCoverBmpPath(bool cropped, bool originalThresholds) const {
