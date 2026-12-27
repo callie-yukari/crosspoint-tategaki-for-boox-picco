@@ -4,6 +4,12 @@ on:
   push:
     branches: [develop]
   pull_request:
+    # A pull request that changes only these files does not affect the firmware.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
 
 permissions:
   contents: read

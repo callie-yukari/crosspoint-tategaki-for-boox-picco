@@ -43,8 +43,8 @@ The reported major version must be 21 or newer.
 ## Clone and initialize
 
 ```sh
-git clone --recursive https://github.com/crosspoint-reader/crosspoint-reader
-cd crosspoint-reader
+git clone --recursive https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco
+cd crosspoint-tategaki-for-boox-picco
 ```
 
 If you already cloned without submodules:
