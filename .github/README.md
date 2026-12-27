@@ -43,7 +43,7 @@
 
 ### 書き込み
 
-ビルド済みのファームウェアは [`firmware` ブランチ](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/tree/firmware)にあります。
+[リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、ビルド済みのファームウェア `crosspoint-<版>-picco.bin` をダウンロードします。
 [本家の書き込みページ](https://crosspointreader.com/install)で BOOX Picco を選び、`Advanced options` の `Custom .bin` に指定します。
 
 書き込むと純正のアプリは上書きされ、本家のサイトに Picco の純正ファームウェアはありません。
@@ -99,6 +99,7 @@ pio run -e picco
 本家のライセンスを引き継いでいます。
 CrossPoint 独自のコードは MIT License、ビルドしたファームウェアは wolfSSL を含むため GPLv3 です。
 詳細は [LICENSE](../LICENSE) と [licenses/README.md](../licenses/README.md) を参照してください。
+各リリースに添付した `LICENSE` には、ライセンスの全文とソースコードの入手先をまとめています。
 crosspoint-jp も MIT License で公開されています（Copyright (c) 2025 Dave Allie、Copyright (c) 2025 aBER）。
 
 ---
@@ -141,7 +142,7 @@ The [specification and implementation notes](../docs/vertical-writing-spec.md#ve
 ### Flashing
 
 1. **Back up the original firmware first if you may want to return to it.** Flashing overwrites the stock app, and the CrossPoint site does not offer the stock Picco firmware. In desktop Chrome or Edge, use `Back up full flash` at <https://crosspointreader.com/debug>. Do not publish the backup, because it may contain your Wi-Fi settings.
-2. Download `firmware-picco-tategaki.bin` from the [`firmware` branch](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/tree/firmware).
+2. Download `crosspoint-<version>-picco.bin` from [Releases](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases).
 3. Connect the Picco over USB. If it still runs the stock firmware, hold the power and volume-up buttons together for at least 10 seconds to enter flashing mode. Do this before the backup too.
 4. Open <https://crosspointreader.com/install>, choose `BOOX`, then `BOOX Picco`. Under `Advanced options`, choose `Custom .bin`, select the file, and press `Flash`.
 5. Keep the cable connected until `Installation complete` appears, then hold the power button to restart.
@@ -191,6 +192,6 @@ Many thanks to the developers of both projects. This fork is not an official pro
 
 ## License
 
-This fork keeps the upstream license terms. CrossPoint's original code is under the MIT License. The built firmware is under GPLv3 because it includes wolfSSL. See [LICENSE](../LICENSE) and [licenses/README.md](../licenses/README.md).
+This fork keeps the upstream license terms. CrossPoint's original code is under the MIT License. The built firmware is under GPLv3 because it includes wolfSSL. See [LICENSE](../LICENSE) and [licenses/README.md](../licenses/README.md). The `LICENSE` file attached to each release contains the full license texts and the source locations.
 
 crosspoint-jp is also released under the MIT License (Copyright (c) 2025 Dave Allie, Copyright (c) 2025 aBER).

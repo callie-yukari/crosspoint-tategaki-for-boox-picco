@@ -1,0 +1,102 @@
+name: Release Picco firmware
+
+# Replaces upstream's release.yml, which builds every board. A published release
+# tagged v<upstream version>-tategaki.<number> gets the Picco firmware built from
+# that tag. A pull request that changes the paths below runs the same build without publishing.
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - .github/workflows/release-picco.yml
+      - scripts/build_release_license.py
+
+permissions:
+  contents: read
+
+env:
+  PIO_ENV: picco-gh_release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set the firmware version from the tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          upstream="$(sed -n 's/^version = //p' platformio.ini | head -n1)"
+          tag="${RELEASE_TAG:-v${upstream}-tategaki.0}"  # pull requests have no tag
+          if [[ ! "$tag" =~ ^v${upstream//./\\.}-tategaki\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like v${upstream}-tategaki.1, but is ${tag}"
+            exit 1
+          fi
+          version="${tag#v}"
+          sed -i "s/^version = .*/version = ${version}/" platformio.ini
+          echo "ASSET=crosspoint-${version}-picco.bin" >> "$GITHUB_ENV"
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      # Same steps and versions as the build job in ci.yml.
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+          pio pkg install -e "$PIO_ENV"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+
+      - name: Build
+        run: pio run -e "$PIO_ENV"
+
+      - name: Prepare the release files
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cp ".pio/build/${PIO_ENV}/firmware.bin" "dist/${ASSET}"
+          grep -aqF "$VERSION" "dist/${ASSET}"
+          python3 scripts/build_release_license.py --env "$PIO_ENV" --output dist/LICENSE
+          (cd dist && sha256sum "$ASSET" | tee SHA256SUMS)
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: picco-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: picco-release
+          path: dist
+
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -31,7 +31,7 @@
 ### 用意するもの
 
 - パソコン版の Chrome または Edge と、データ通信に対応した USB ケーブル
-- `firmware` ブランチの [firmware-picco-tategaki.bin](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/blob/firmware/firmware-picco-tategaki.bin)
+- [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)に添付した `crosspoint-<版>-picco.bin`
 
 自分でビルドする場合だけ、`pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を使います。
 同じ場所にできる `firmware.factory.bin` は、アプリ以外の領域も含むため使いません。
@@ -76,7 +76,17 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 2. 作業用ブランチで、取り込みたいタグを `git merge` します。
 3. `SECTION_FILE_VERSION` と `BOOK_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
    本家と番号が重ならないように、それぞれ 120 と 112 から始めています。
-4. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。
+4. `.github/workflows/release.yml` が競合した場合は、削除のままにします。このフォークでは `release-picco.yml` を使います。
+5. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。
+
+## リリースするとき
+
+1. `v2.1.0-tategaki.1` のようなタグで、GitHub のリリースを公開します。
+   `2.1.0` の部分は `platformio.ini` の `version` と同じ値にし、末尾の番号はリリースのたびに1つ増やします。
+2. `release-picco.yml` がタグのソースをビルドし、Picco 用の bin、`LICENSE`、`SHA256SUMS` をリリースに添付します。
+   タグの形式や版番号が合わない場合は、ビルドせずに失敗します。
+
+`release-picco.yml` か `scripts/build_release_license.py` を変更する PR では、同じビルドだけを行い、公開はしません。
 
 ## 制限
 
