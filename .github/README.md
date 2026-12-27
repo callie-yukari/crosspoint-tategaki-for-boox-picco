@@ -3,11 +3,11 @@
 [English](#crosspoint-with-vertical-writing-for-boox-picco)
 
 電子書籍リーダー用のオープンソースファームウェア [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) に、日本語の縦書き表示を追加した非公式のフォークです。
-CrossPoint 公式の v2.1.0 を土台にしています。
+CrossPoint 公式の v2.1.0 をもとにしています。
 
 ![縦書きの表示例。フリガナ付きの小説の2ページ](../docs/images/vertical-writing.png)
 
-*パソコン上でこのフォークの描画処理を実行した画像です（実機の写真ではありません）。本文は泉鏡花「高野聖」、書体は Noto Serif JP です。*
+*このフォークの描画処理をパソコン上で実行して作った画像です（実機の写真ではありません）。本文は泉鏡花「高野聖」、書体は Noto Serif JP です。*
 
 > [!IMPORTANT]
 > **BOOX Picco での動作確認だけを目的とした、個人のプロジェクトです。**
@@ -19,7 +19,7 @@ CrossPoint 公式の v2.1.0 を土台にしています。
 
 - EPUB の縦書き表示（フリガナ、縦中横、句読点と小書き仮名の位置調整、表、画像を含む）
 - 右から左へページを進める日本語・中国語の本の自動判定と、縦書き・横書きの手動切り替え
-- 縦書きに合わせた、タップとスワイプによるページ送りの向き、文字の選択、リンクのタップ
+- 縦書きの向きに合わせたページ送り（タップとスワイプ）、文字の選択、リンクのタップ
 - 縦書きの本だけ、ページ送りボタンの前後を入れ替える設定（左右にボタンがある端末向け）
 - 行頭・行末禁則の対象文字の追加と、全角スペースで始まる段落の字下げの調整（横書きにも適用）
 
@@ -30,7 +30,7 @@ CrossPoint 公式の v2.1.0 を土台にしています。
 CrossPoint 公式の更新を今後も取り込みやすいように、独自の実装を最小限にしています。
 
 縦書き専用の組版処理は作っていません。
-画面の幅と高さを入れ替えて CrossPoint 公式の横書きの組版を行い、描画するときに座標を右へ90度回転します。
+画面の幅と高さを入れ替えて CrossPoint 公式の処理で横書きとして組版し、描画するときに座標を右へ90度回転します。
 漢字、仮名、1～2桁の数字、句読点、画像などは、回転した座標の中で正立させます。
 行分割、フリガナ、表などは CrossPoint 公式の処理をそのまま使うため、公式での改善を縦書きにも取り込みやすくなります。
 
@@ -47,7 +47,7 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、ビルド済みのファームウェア `crosspoint-<版>-picco.bin` をダウンロードします。
 [CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)で BOOX Picco を選び、`Advanced options` の `Custom .bin` に指定します。
 
-書き込むと純正のアプリは上書きされ、CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
+書き込むと純正のアプリは上書きされます。CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
 純正に戻す可能性がある場合は、先にバックアップを取ってください。
 **作業の前に、必ず[書き込み手順](../docs/vertical-writing.md#picco-への書き込み)を読んでください。**
 
@@ -80,7 +80,7 @@ CrossPoint に内蔵されている本文用フォントには、日本語の文
 
 初期設定はどちらもオフで、横書きの本と同じ向きです。
 Picco のページ送りボタンは上下に並ぶ音量ボタンなので、オフのまま使うことを想定しています。
-この設定も、Picco 以外の端末では動作を確認していません。
+この設定も Picco 以外の端末では動作を確認していません。
 
 ### ビルド
 
@@ -94,16 +94,16 @@ pio run -e picco
 
 ## 主な制限
 
-- 新しい Picco の一部は、タッチ用の部品が異なるためタッチ操作が動きません（CrossPoint 公式 v2.1.0 と共通の問題、[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
+- 新しい Picco の一部では、タッチ用の部品が異なるためタッチ操作ができません（CrossPoint 公式 v2.1.0 と共通の問題、[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
 - 3桁以上の半角数字と半角の `!?` は、横に倒して表示します。
-- 縦書きでは、ドロップキャップと Focus Reading を使えません。
+- 縦書きではドロップキャップと Focus Reading を使えません。
 
 ほかの制限は[仕様書の「既知の制限」](../docs/vertical-writing-spec.md#既知の制限)にあります。
 
 ## 参考にしたリポジトリ
 
-- [crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader): このフォークの土台です。縦書き以外のほぼすべての機能は、CrossPoint 公式の開発者の方々によるものです。
-- [zrn-ns/crosspoint-jp](https://github.com/zrn-ns/crosspoint-jp): CrossPoint 公式 v1.2.0 をもとに、日本語の読書に特化したフォークです。縦書きの機能の内容と、小書き仮名の位置の調整値を参考にしました。組版と描画の処理は移植せず、CrossPoint 公式 v2.1.0 に合わせて新しく実装しています。
+- [crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader): このフォークのもとになったファームウェアです。縦書き以外のほぼすべての機能は CrossPoint 公式の開発者の方々によるものです。
+- [zrn-ns/crosspoint-jp](https://github.com/zrn-ns/crosspoint-jp): CrossPoint 公式 v1.2.0 をもとにした、日本語の読書に特化したフォークです。縦書きの機能の内容と、小書き仮名の位置の調整値を参考にしました。組版と描画の処理は移植せず、CrossPoint 公式 v2.1.0 に合わせて新しく実装しています。
 
 両プロジェクトの開発者の方々に感謝します。
 このフォークは、CrossPoint、crosspoint-jp、BOOX のいずれの公式プロジェクトでもありません。

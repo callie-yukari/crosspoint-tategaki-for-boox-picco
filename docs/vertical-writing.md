@@ -20,7 +20,7 @@ CrossPoint 公式の [crosspoint-reader](https://github.com/crosspoint-reader/cr
 - `Front buttons`: 画面下の左右のボタン。タッチ操作に対応していない Xteink X3、X4、X4C などで表示されます。
 
 `Side buttons` の `Layout (reader only)` で両方のボタンを同じ方向に割り当てている場合、側面のボタンの向きは変わりません。
-傾きによるページ送りの向きは、`Tilt Page Turn` の `Inverted` で変更します。
+傾きによるページ送りの向きは `Tilt Page Turn` の `Inverted` で変更します。
 
 ## Picco への書き込み
 
@@ -43,7 +43,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 ### 純正ファームウェアのバックアップ（任意）
 
-純正に戻す可能性がある場合は、最初の書き込みの前に行います。CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
+純正に戻す可能性がある場合は、最初の書き込みの前にバックアップを取ります。CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
 
 1. Picco を書き込みモードにします。
 2. <https://crosspointreader.com/debug> の `Back up full flash` で `Save full flash` を押し、端末を選びます。約25分かかります。
@@ -62,9 +62,9 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 端末が一覧に出ない場合は、書き込みモードの操作をやり直し、別のケーブルや USB ポートも試してください。
 
-### タッチ操作が効かない場合
+### タッチ操作ができない場合
 
-新しい Picco の一部はタッチ用の部品が異なり、CrossPoint 公式 v2.1.0 とこのフォークではタッチ操作が動きません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
+新しい Picco の一部はタッチ用の部品が異なり、CrossPoint 公式 v2.1.0 とこのフォークではタッチ操作ができません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
 
 ## 仕様と仕組み
 
@@ -76,7 +76,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 2. 作業用ブランチで、取り込みたいタグを `git merge` します。
 3. `SECTION_FILE_VERSION` と `BOOK_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
    CrossPoint 公式と番号が重ならないように、それぞれ 120 と 112 から始めています。
-4. `.github/workflows/release.yml` が競合した場合は、削除のままにします。このフォークでは `release-picco.yml` を使います。
+4. `.github/workflows/release.yml` が競合した場合は、削除したままにします。このフォークでは `release-picco.yml` を使います。
 5. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。
 
 ## リリースするとき
@@ -84,7 +84,7 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 1. `v2.1.0-tategaki.1` のようなタグで、GitHub のリリースを公開します。
    `2.1.0` の部分は `platformio.ini` の `version` と同じ値にし、末尾の番号はリリースのたびに1つ増やします。
 2. `release-picco.yml` がタグのソースをビルドし、Picco 用の bin、`LICENSE`、`SHA256SUMS` をリリースに添付します。
-   タグの形式や版番号が合わない場合は、ビルドせずに失敗します。
+   タグの形式や版番号が合わない場合は、ビルドせずにエラーで終了します。
 
 `release-picco.yml` か `scripts/build_release_license.py` を変更する PR では、同じビルドだけを行い、公開はしません。
 
