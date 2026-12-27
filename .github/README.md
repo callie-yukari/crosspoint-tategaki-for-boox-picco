@@ -12,7 +12,6 @@ CrossPoint 公式の v2.1.0 をもとにしています。
 > [!IMPORTANT]
 > **BOOX Picco での動作確認を目的とした、個人のプロジェクトです。**
 > CrossPoint 公式が対応しているほかの端末でも動く可能性はありますが、制作者が動作を確認したのは BOOX Picco だけです。
-> 配布している bin も、動作を確認したのは Picco 向けだけです。ほかの端末向けの bin は、ビルドしただけで動作を確認していません。
 > 動作は保証しません。書き込みは自己責任で行ってください。
 
 ## できること
@@ -47,18 +46,18 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、端末に合ったファームウェアをダウンロードします。
 [CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)で端末を選び、`Advanced options` の `Custom .bin` に指定します。
 
-| 端末 | ファイル名 | 動作確認 |
-| --- | --- | --- |
-| BOOX Picco | `crosspoint-<版>-picco.bin` | 確認済み |
-| Xteink X3、X4 | `crosspoint-<版>-x3-x4.bin` | 未確認 |
-| Xteink X4 Pro | `crosspoint-<版>-x4pro.bin` | 未確認 |
-| Xteink X4 Classic（X4C） | `crosspoint-<版>-x4c.bin` | 未確認 |
-| Seeed reTerminal Sticky | `crosspoint-<版>-sticky.bin` | 未確認 |
-| M5PaperMono | `crosspoint-<版>-papermono.bin` | 未確認 |
-| Metalio E-Ink 4 | `crosspoint-<版>-metalio_eink4.bin` | 未確認 |
-| EEGOREAD A4 | `crosspoint-<版>-eego_a4.bin` | 未確認 |
-| OnePage Reader | `crosspoint-<版>-onepage.bin` | 未確認 |
-| Waveshare ESP32-S3-ePaper-3.97 | `crosspoint-<版>-ws397.bin` | 未確認 |
+ファイル名は `crosspoint-<版>-<機種>.bin` です（Picco は `crosspoint-<版>-picco.bin`）。
+
+理論上は、CrossPoint 公式 v2.1.0 が対応している次の機種で動作します。ただし、動作を確認したのは BOOX Picco だけです。
+
+- BOOX Picco
+- Xteink X3、X4（ファイル名では共通で `x3-x4`）、X4 Pro、X4 Classic（`x4c`）
+- Seeed reTerminal Sticky
+- M5PaperMono
+- Metalio E-Ink 4
+- EEGOREAD A4
+- OnePage Reader
+- Waveshare ESP32-S3-ePaper-3.97（ファイル名では `ws397`）
 
 #### BOOX Picco の場合
 
@@ -68,7 +67,7 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 
 #### ほかの端末の場合
 
-上記の書き込みページの案内に従ってください。端末の選択肢には、表の全機種が含まれています（2026年12月時点）。
+[CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)の案内に従ってください。端末の選択肢には、上記の全機種が含まれています（2026年12月時点）。
 
 - USB からの書き込みがロックされた Xteink の端末には、Xteink Unlocker を使う場合も含めて、書き込まないでください。CrossPoint 公式は、ロックされた端末に CrossPoint と CrossInk 以外のファームウェアを書き込むと、端末が起動しなくなったり、ほかのファームウェアに戻せなくなったりするおそれがあると[警告しています](../README.md#usb-locked-devices-xteink-unlocker)。
 - 端末の `Check for Updates` は使わないでください。CrossPoint 公式の新しい版に置き換わり、縦書きの機能がなくなります。このフォークの更新版は、リリースからダウンロードして書き込んでください。
@@ -154,7 +153,6 @@ The image at the top of this page was made by running this fork's rendering code
 > [!IMPORTANT]
 > **This is a personal project, made to try vertical writing on the BOOX Picco.**
 > It may also run on the other devices that the official CrossPoint supports, but the author has tested it only on the BOOX Picco.
-> The same goes for the released firmware files: only the one for the Picco has been tested. The files for other devices have been built but never run on a device.
 > There is no warranty. Flash it at your own risk.
 
 ## Features
@@ -183,18 +181,18 @@ The [specification and implementation notes](../docs/vertical-writing-spec.md#ve
 
 Download the file for your device from [Releases](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases).
 
-| Device | File | Tested |
-| --- | --- | --- |
-| BOOX Picco | `crosspoint-<version>-picco.bin` | Yes |
-| Xteink X3, X4 | `crosspoint-<version>-x3-x4.bin` | No |
-| Xteink X4 Pro | `crosspoint-<version>-x4pro.bin` | No |
-| Xteink X4 Classic (X4C) | `crosspoint-<version>-x4c.bin` | No |
-| Seeed reTerminal Sticky | `crosspoint-<version>-sticky.bin` | No |
-| M5PaperMono | `crosspoint-<version>-papermono.bin` | No |
-| Metalio E-Ink 4 | `crosspoint-<version>-metalio_eink4.bin` | No |
-| EEGOREAD A4 | `crosspoint-<version>-eego_a4.bin` | No |
-| OnePage Reader | `crosspoint-<version>-onepage.bin` | No |
-| Waveshare ESP32-S3-ePaper-3.97 | `crosspoint-<version>-ws397.bin` | No |
+File names have the form `crosspoint-<version>-<device>.bin`. The file for the Picco is `crosspoint-<version>-picco.bin`.
+
+In theory, this fork runs on the following devices, which the official CrossPoint v2.1.0 supports. It has been tested only on the BOOX Picco.
+
+- BOOX Picco
+- Xteink X3 and X4 (both `x3-x4` in the file name), X4 Pro, and X4 Classic (`x4c`)
+- Seeed reTerminal Sticky
+- M5PaperMono
+- Metalio E-Ink 4
+- EEGOREAD A4
+- OnePage Reader
+- Waveshare ESP32-S3-ePaper-3.97 (`ws397` in the file name)
 
 #### BOOX Picco
 
@@ -207,7 +205,7 @@ If you build the firmware yourself, use `firmware.bin`. Do not use `firmware.fac
 
 #### Other devices
 
-Open <https://crosspointreader.com/install>, choose your device, and select the file with `Custom .bin` under `Advanced options`. As of December 2026, the page lists every device in the table.
+Open <https://crosspointreader.com/install>, choose your device, and select the file with `Custom .bin` under `Advanced options`. As of December 2026, the page lists every device above.
 
 - Do not flash an Xteink device whose USB flashing is locked, even with the Xteink Unlocker. The official CrossPoint [warns](../README.md#usb-locked-devices-xteink-unlocker) that firmware other than CrossPoint and CrossInk can permanently brick a locked device or leave it stuck on that firmware.
 - Do not use `Check for Updates` on the device. It installs newer official CrossPoint releases, which have no vertical writing. To update this fork, download and flash a newer release.
