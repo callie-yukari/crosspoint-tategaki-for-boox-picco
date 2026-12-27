@@ -94,7 +94,8 @@ namespace {
 // v80: Small caps measure with a smaller font size when one exists.
 // Vertical writing fork: numbered from 120 to stay clear of upstream's versions. When a merge
 // conflicts here, keep this number plus 1 (docs/vertical-writing.md).
-constexpr uint8_t SECTION_FILE_VERSION = 120;
+// v121: Vertical emphasis marks, overline, combined text and inline images change the layout.
+constexpr uint8_t SECTION_FILE_VERSION = 121;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

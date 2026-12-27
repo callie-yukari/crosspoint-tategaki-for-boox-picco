@@ -1,6 +1,7 @@
 add_executable(CssParserTest
   CssParserTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/css/CssParser.cpp
+  ${REPO_ROOT}/lib/Utf8/Utf8.cpp
 )
 
 target_include_directories(CssParserTest PRIVATE
@@ -8,6 +9,7 @@ target_include_directories(CssParserTest PRIVATE
   ${REPO_ROOT}/lib/Epub/Epub/css
   ${REPO_ROOT}/lib/AsciiText
   ${REPO_ROOT}/lib/Memory
+  ${REPO_ROOT}/lib/Utf8
 )
 
 target_link_libraries(CssParserTest PRIVATE

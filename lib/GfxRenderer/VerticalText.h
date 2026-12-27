@@ -29,7 +29,8 @@ constexpr Box toFrame(const Box box, const int screenWidth) {
 // Fullwidth characters that stay upright in a vertical line.
 constexpr bool isFullWidth(const uint32_t cp) {
   return (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xAC00 && cp <= 0xD7AF) || (cp >= 0xF900 && cp <= 0xFAFF) ||
-         (cp >= 0xFF01 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x20000 && cp <= 0x3FFFF);
+         (cp >= 0xFE30 && cp <= 0xFE4F) || (cp >= 0xFF01 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) ||
+         (cp >= 0x20000 && cp <= 0x3FFFF);
 }
 
 // Fullwidth punctuation that turns with the line. The other rotated marks
@@ -53,6 +54,21 @@ constexpr bool isUpright(const uint32_t cp) { return (isFullWidth(cp) && !rotate
 // Commas and full stops move from the lower left of the em box to the upper right.
 constexpr bool isCornerPunctuation(const uint32_t cp) {
   return cp == 0x3001 || cp == 0x3002 || cp == 0xFF0C || cp == 0xFF0E;
+}
+
+// Characters that carry an emphasis mark: fullwidth ones, except spaces and punctuation.
+constexpr bool takesEmphasis(const uint32_t cp) {
+  if (!isFullWidth(cp) || isCornerPunctuation(cp)) return false;
+  switch (cp) {
+    case 0x3000:  // ideographic space
+    case 0x30FB:  // ・
+    case 0xFF01:  // ！
+    case 0xFF1B:  // ；
+    case 0xFF1F:  // ？
+      return false;
+    default:
+      return !rotatesWithLine(cp) || cp == 0x30FC;  // ー
+  }
 }
 
 constexpr bool isSmallKana(const uint32_t cp) {
@@ -99,11 +115,18 @@ constexpr int emAscent(const int em) { return em * EM_ASCENT_PERCENT / 100; }
 // Height of the em box's middle above the baseline.
 constexpr int emMiddle(const int em) { return em * (EM_ASCENT_PERCENT - 50) / 100; }
 
+// Tate-chu-yoko may reach a little into the space between lines, which keeps three digits
+// legible. A wider run is scaled down to this.
+constexpr int maxCombinedWidth(const int em) { return em * 5 / 4; }
+
 enum class RunType : uint8_t {
   Rotated,     // drawn along the line
   Upright,     // one fullwidth character
-  TateChuYoko  // one or two digits set side by side in one em
+  TateChuYoko  // characters set side by side in one em
 };
+
+// Leads the display form of a word that CSS sets as tate-chu-yoko. XML text cannot contain it.
+constexpr char COMBINE_MARK = '\x01';
 
 struct Run {
   const char* text;
@@ -112,7 +135,7 @@ struct Run {
   uint32_t firstCp;
   uint32_t lastCp;
 
-  // Digits side by side and symbols take one em, whatever the font's own width.
+  // Characters side by side and symbols take one em, whatever the font's own width.
   bool takesOneEm() const { return type == RunType::TateChuYoko || isUprightSymbol(firstCp); }
 };
 
@@ -121,13 +144,20 @@ inline bool nextRun(const char*& text, Run& run) {
   const auto* p = reinterpret_cast<const unsigned char*>(text);
   if (*p == 0) return false;
   const auto isDigit = [](const unsigned char c) { return c >= '0' && c <= '9'; };
-  run.text = text;
+  const auto isMark = [](const unsigned char c) { return c == '!' || c == '?'; };
+  const bool combined = *text == COMBINE_MARK;
+  if (combined) ++p;
+  run.text = reinterpret_cast<const char*>(p);
   run.firstCp = run.lastCp = utf8NextCodepoint(&p);
-  if (isUpright(run.firstCp)) {
+  if (combined) {
+    run.type = RunType::TateChuYoko;
+    while (*p) run.lastCp = utf8NextCodepoint(&p);
+  } else if (isUpright(run.firstCp)) {
     run.type = RunType::Upright;
   } else {
     // ASCII digits beside other Latin text belong to it, so the whole stretch decides.
     size_t digits = isDigit(static_cast<unsigned char>(*text)) ? 1 : 0;
+    size_t marks = isMark(static_cast<unsigned char>(*text)) ? 1 : 0;
     size_t count = 1;
     const bool ascii = run.firstCp < 0x80;
     while (*p) {
@@ -136,11 +166,13 @@ inline bool nextRun(const char*& text, Run& run) {
       // A combining mark belongs to the letter before it.
       if (isUpright(cp) || ((cp < 0x80) != ascii && !utf8IsCombiningMark(cp))) break;
       if (isDigit(*p)) ++digits;
+      if (isMark(*p)) ++marks;
       ++count;
       run.lastCp = cp;
       p = next;
     }
-    run.type = digits == count && count <= 2 ? RunType::TateChuYoko : RunType::Rotated;
+    const bool sideBySide = (digits == count && count <= 2) || (marks == count && count == 2);
+    run.type = sideBySide ? RunType::TateChuYoko : RunType::Rotated;
   }
   text = reinterpret_cast<const char*>(p);
   run.length = static_cast<uint16_t>(text - run.text);

@@ -50,7 +50,7 @@ enum class CssFontStyle : uint8_t { Normal = 0, Italic = 1, Inherit = 2 };
 enum class CssFontWeight : uint8_t { Normal = 0, Bold = 1, Inherit = 2 };
 
 // Text decoration options. Values are bit flags so CSS can combine multiple line decorations.
-enum class CssTextDecoration : uint8_t { None = 0, Underline = 1, LineThrough = 2 };
+enum class CssTextDecoration : uint8_t { None = 0, Underline = 1, LineThrough = 2, Overline = 4 };
 
 constexpr CssTextDecoration operator|(const CssTextDecoration a, const CssTextDecoration b) {
   return static_cast<CssTextDecoration>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
@@ -60,8 +60,9 @@ constexpr CssTextDecoration operator&(const CssTextDecoration a, const CssTextDe
   return static_cast<CssTextDecoration>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
 }
 
-constexpr uint8_t CSS_TEXT_DECORATION_MASK =
-    static_cast<uint8_t>(CssTextDecoration::Underline) | static_cast<uint8_t>(CssTextDecoration::LineThrough);
+constexpr uint8_t CSS_TEXT_DECORATION_MASK = static_cast<uint8_t>(CssTextDecoration::Underline) |
+                                             static_cast<uint8_t>(CssTextDecoration::LineThrough) |
+                                             static_cast<uint8_t>(CssTextDecoration::Overline);
 
 // Display options - only None and Block are relevant for e-ink rendering
 enum class CssDisplay : uint8_t { Block = 0, None = 1 };
@@ -74,6 +75,13 @@ enum class CssListStyleType : uint8_t { Disc = 0, None = 1 };
 
 // Unset: no declaration (CssPropertyFlags has no bit left for a defined flag).
 enum class CssTextTransform : uint8_t { None = 0, Uppercase = 1, Lowercase = 2, Capitalize = 3, Unset = 4 };
+
+// text-combine-upright and its older names. Unset as for CssTextTransform.
+enum class CssTextCombine : uint8_t { None = 0, All = 1, Unset = 2 };
+
+// CssStyle::emphasisMark values that are not a mark's codepoint.
+constexpr uint16_t CSS_EMPHASIS_UNSET = 0;
+constexpr uint16_t CSS_EMPHASIS_NONE = 1;
 
 enum class CssBorderStyle : uint8_t { None = 0, Solid = 1, Double = 2, Dotted = 3, Dashed = 4 };
 
@@ -196,6 +204,8 @@ struct CssStyle {
   CssListStyleType listStyleType = CssListStyleType::Disc;      // list-style-type (Disc or None)
   bool smallCaps = false;                                       // font-variant(-caps): small-caps
   CssTextTransform textTransform = CssTextTransform::Unset;     // text-transform
+  CssTextCombine textCombine = CssTextCombine::Unset;           // text-combine-upright
+  uint16_t emphasisMark = CSS_EMPHASIS_UNSET;                   // text-emphasis-style, as the mark's codepoint
   bool pageBreakBefore = false;                                 // (page-)break-before forces a new page
   bool pageBreakAfter = false;                                  // (page-)break-after forces a new page
   CssBorderSide borderTop, borderRight, borderBottom, borderLeft;
@@ -300,6 +310,8 @@ struct CssStyle {
       defined.smallCaps = 1;
     }
     if (base.hasTextTransform()) textTransform = base.textTransform;
+    if (base.hasTextCombine()) textCombine = base.textCombine;
+    if (base.hasEmphasisMark()) emphasisMark = base.emphasisMark;
     if (base.hasPageBreakBefore()) {
       pageBreakBefore = base.pageBreakBefore;
       defined.pageBreakBefore = 1;
@@ -374,6 +386,8 @@ struct CssStyle {
   [[nodiscard]] bool hasFontSize() const { return defined.fontSize; }
   [[nodiscard]] bool hasSmallCaps() const { return defined.smallCaps; }
   [[nodiscard]] bool hasTextTransform() const { return textTransform != CssTextTransform::Unset; }
+  [[nodiscard]] bool hasTextCombine() const { return textCombine != CssTextCombine::Unset; }
+  [[nodiscard]] bool hasEmphasisMark() const { return emphasisMark != CSS_EMPHASIS_UNSET; }
   [[nodiscard]] bool hasPageBreakBefore() const { return defined.pageBreakBefore; }
   [[nodiscard]] bool hasPageBreakAfter() const { return defined.pageBreakAfter; }
   [[nodiscard]] bool hasVisibleBorder() const {

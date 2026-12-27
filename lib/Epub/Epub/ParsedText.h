@@ -55,6 +55,10 @@ class ParsedText {
   // first line can drop them without losing small caps set by its own CSS.
   static constexpr uint8_t FIRST_LINE_SMALL_CAPS_FLAG = 0x40;
   static constexpr uint8_t SLOT_FLAGS = TextBlock::SMALL_CAPS_SLOT_FLAG | FIRST_LINE_SMALL_CAPS_FLAG;
+  bool isWholeWord(const size_t i) const { return (wordSizeSlots[i] & WHOLE_WORD_FLAG) != 0; }
+  // Display form of a tate-chu-yoko word: COMBINE_MARK, then its text. Empty for other words.
+  std::string combinedForm(size_t i) const;
+  int rubyBaseWidth(const GfxRenderer& renderer, int fontId, size_t i) const;
   bool firstLineSmallCaps = false;
   void markFirstLineCandidates(const GfxRenderer& renderer, int fontId, int pageWidth);
   void clearFirstLineMarksFrom(size_t firstLineEnd);
@@ -147,6 +151,10 @@ class ParsedText {
   std::vector<uint16_t> calculateWordWidths(const GfxRenderer& renderer, int fontId);
 
  public:
+  // Set in addWord()'s sizeSlot for vertical text that is never split: ASCII set as
+  // tate-chu-yoko, or the blank held for an inline image.
+  static constexpr uint8_t WHOLE_WORD_FLAG = 0x20;
+
   explicit ParsedText(const bool hyphenationEnabled = false, const bool focusReadingEnabled = false,
                       const BlockStyle& blockStyle = BlockStyle(), const uint8_t paragraphIndentSpaces = 2)
       : blockStyle(blockStyle),

@@ -16,7 +16,7 @@ CrossPoint 公式の v2.1.0 をもとにしています。
 
 ## できること
 
-- EPUB の縦書き表示（フリガナ、縦中横、句読点と小書き仮名の位置調整、表、画像を含む）
+- EPUB の縦書き表示（フリガナ、傍点、傍線、縦中横、句読点と小書き仮名の位置調整、表、画像、行の中の外字画像を含む）
 - 右から左へページを進める日本語・中国語の本の自動判定と、縦書き・横書きの手動切り替え
 - 縦書きの向きに合わせたページ送り（タップとスワイプ）、文字の選択、リンクのタップ
 - 縦書きの本だけ、ページ送りボタンの前後を入れ替える設定（左右にボタンがある端末向け）
@@ -118,7 +118,7 @@ pio run -e picco
 ## 主な制限
 
 - 新しい Picco の一部では、タッチ用の部品が異なるためタッチ操作ができません（CrossPoint 公式 v2.1.0 と共通の問題、[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
-- 3桁以上の半角数字と半角の `!?` は、横に倒して表示します。
+- 3桁以上の半角数字は、横に倒して表示します。ただし、本に縦中横の指定がある4桁までの数字は、横に並べて表示します。
 - 縦書きではドロップキャップと Focus Reading を使えません。
 - 著作権保護技術の LCP で保護された本には対応していません。CrossPoint 公式のリリースだけに含まれるキーが必要なためです。
 
@@ -157,7 +157,7 @@ The image at the top of this page was made by running this fork's rendering code
 
 ## Features
 
-- Vertical EPUB pages, including furigana, upright one- and two-digit numbers (tate-chu-yoko), adjusted positions for punctuation and small kana, tables, and images
+- Vertical EPUB pages, including furigana, emphasis marks, lines beside the text (underline and overline), tate-chu-yoko, adjusted positions for punctuation and small kana, tables, images, and character-sized images in the line (gaiji)
 - Automatic detection of Japanese and Chinese books that turn pages from right to left, with a manual switch between vertical and horizontal
 - Page-turn taps and swipes, text selection, and link taps that match vertical pages
 - A setting that swaps the page-turn buttons in vertical books only, for devices with buttons on the left and right
@@ -250,7 +250,7 @@ To build for another device, replace `picco` with the environment name for that 
 ## Main limitations
 
 - Touch does not work on some newer Picco units, which use a different touch controller. The official CrossPoint v2.1.0 has the same problem ([Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)).
-- Half-width numbers of three or more digits and half-width `!?` are drawn sideways.
+- Half-width numbers of three or more digits are drawn sideways, except numbers of up to four digits that the book marks as tate-chu-yoko.
 - Drop caps and Focus Reading are not available on vertical pages.
 - Books protected with LCP are not supported. They need a key that only the official CrossPoint releases contain.
 

@@ -814,8 +814,9 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
 
   const int smallFontId = (style & EpdFontFamily::SMALL_CAPS) ? smallCapsFontId(resolvedFontId) : 0;
   if (fontCacheManager_ && fontCacheManager_->isScanning()) {
-    fontCacheManager_->recordText(renderedText, resolvedFontId, style);
-    if (smallFontId != 0) fontCacheManager_->recordText(renderedText, smallFontId, style);
+    const char* recorded = renderedText + (*renderedText == verticalText::COMBINE_MARK ? 1 : 0);
+    fontCacheManager_->recordText(recorded, resolvedFontId, style);
+    if (smallFontId != 0) fontCacheManager_->recordText(recorded, smallFontId, style);
     return;
   }
   const EpdFontFamily* smallFont = smallFontId != 0 ? &fontMap.find(smallFontId)->second : nullptr;
@@ -986,15 +987,26 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     EpdGlyph scratch;
     if (run.type == verticalText::RunType::TateChuYoko) {
       int width = 0;
-      for (const char digit : runText) {
-        const EpdGlyph* glyph = font.getGlyphMetrics(static_cast<uint32_t>(digit), scratch, style);
+      for (const char c : runText) {
+        const EpdGlyph* glyph = font.getGlyphMetrics(static_cast<uint32_t>(c), scratch, style);
         width += glyph ? fp4::toPixel(scaledGlyph::advanceFP(glyph->advanceX, isSupSub, false, false)) : 0;
       }
-      int penY = centerY + width / 2 - 1;
-      for (const char digit : runText) {
-        const EpdGlyph* glyph = font.getGlyphMetrics(static_cast<uint32_t>(digit), scratch, style);
-        drawUpright(static_cast<uint32_t>(digit), x + uprightBaseline, penY);
-        penY -= glyph ? fp4::toPixel(scaledGlyph::advanceFP(glyph->advanceX, isSupSub, false, false)) : 0;
+      width = std::max(1, width);
+      // A run that is too wide shrinks around the middle of the em box.
+      const int drawn = std::min(width, verticalText::maxCombinedWidth(em));
+      const int runBaseline = x + uprightBaseline - verticalText::emMiddle(em) * (width - drawn) / width;
+      int advanced = 0;
+      for (const char c : runText) {
+        const auto cp = static_cast<uint32_t>(c);
+        const int penY = centerY + drawn / 2 - 1 - advanced * drawn / width;
+        if (drawn == width) {
+          drawUpright(cp, runBaseline, penY);
+        } else {
+          renderCharScaled(*this, renderMode, font, cp, runBaseline, penY, black, style, scaleNum * drawn,
+                           scaleDen * width, true);
+        }
+        const EpdGlyph* glyph = font.getGlyphMetrics(cp, scratch, style);
+        advanced += glyph ? fp4::toPixel(scaledGlyph::advanceFP(glyph->advanceX, isSupSub, false, false)) : 0;
       }
       x += em;
       continue;
@@ -1101,7 +1113,7 @@ VisualText resolveVisualText(const char* text, std::string& visualBuffer, const 
 VisualText resolveLaidOutText(const GfxRenderer::LaidOutText& text, std::string& visualBuffer,
                               const BidiUtils::BidiBaseDir baseDir, const std::map<int, EpdFontFamily>& fonts,
                               const int fontId, const EpdFontFamily::Style style) {
-  if (text.display != nullptr) return {text.display, true};
+  if (text.display != nullptr) return {text.display, *text.display != verticalText::COMBINE_MARK};
   return resolveVisualText(text.text, visualBuffer, baseDir, fonts, fontId, style);
 }
 }  // namespace
@@ -2525,6 +2537,8 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const LaidOutText& text, cons
 int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, const bool shapedText,
                                    const EpdFontFamily::Style style, const int8_t tracking,
                                    const TextMeasureMode mode) const {
+  if (verticalMode_ != VerticalMode::Off && *text == verticalText::COMBINE_MARK)
+    return verticalEm(resolvedFontId, style);
   int width = measureRun(resolvedFontId, text, shapedText, style, tracking, mode);
   if (verticalMode_ == VerticalMode::Off || shapedText) return width;
   for (verticalText::Run run; verticalText::nextRun(text, run);) {

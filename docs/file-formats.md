@@ -91,6 +91,9 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+The version numbers and fields added by this fork are listed in
+[vertical-writing-spec.md](vertical-writing-spec.md#stored-layout).
+
 ### Version 79
 
 Binary layout unchanged from Version 77. Invalidates cached line breaks where closing punctuation followed an explicit hyphen or em dash so those sections re-paginate with the punctuation kept attached.

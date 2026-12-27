@@ -92,6 +92,8 @@ class ChapterHtmlSlimParser {
     bool hasTextTransform = false;
     CssTextTransform textTransform = CssTextTransform::None;
     bool hasWhiteSpace = false, preserveWhitespace = false;
+    uint16_t emphasisMark = CSS_EMPHASIS_UNSET;
+    CssTextCombine textCombine = CssTextCombine::Unset;
     // Inline font size: a multiple of the parent size, or of the body size when rem.
     bool hasFontScale = false, fontScaleRem = false;
     float fontScale = 1.0f;
@@ -118,12 +120,24 @@ class ChapterHtmlSlimParser {
   CssTextTransform effectiveTextTransform = CssTextTransform::None;
   bool capitalizePending = false;  // text-transform: capitalize has not reached this word's first letter
   bool effectivePreserveWhitespace = false;
+  uint16_t effectiveEmphasisMark = CSS_EMPHASIS_UNSET;
+  bool effectiveTextCombine = false;
   // Embedded font-family for the next word after PublisherFonts filtering; 0 = reader font.
   uint32_t effectiveFontFamily = 0;
   // Root-declared or predominant prose family, kept in the reader font in Accents mode.
   uint32_t bodyFontFamily = 0;
   bool bodyFontDetected = false;
   bool detectBodyFont();
+  // Small images set as characters of a vertical line. The text holds blanks for them, and
+  // each image is placed over its blanks once its page is complete.
+  struct InlineImage {
+    uint32_t visibleOffset;
+    int16_t width, height;  // in the turned frame, at the section font's size
+    std::string imagePath, srcPath;
+  };
+  std::vector<InlineImage> inlineImages;
+  bool addInlineImage(const std::string& imagePath, const std::string& srcPath, int width, int height);
+  void placeInlineImages();
   bool pendingPageBreak = false;  // set when a page-break-after element closes
 
   // Initial letter captured from a ::first-letter block or a leading float/initial-letter span,
@@ -285,7 +299,8 @@ class ChapterHtmlSlimParser {
   void planTableColumns(const TableColumnMeasure& measure);
   void applyPendingPageBreak();
   void pushBlockStyle(const BlockStyle& accumulated);
-  void flushPartWordBuffer();
+  void flushPartWordBuffer(bool wholeWord = false);
+  void addEmphasizedWord(EpdFontFamily::Style style, uint8_t linkId, uint8_t sizeSlot);
   void breakTextLine(const BlockStyle& style);
   void fallbackTableRowToStacked();
   void closeTableCell();
