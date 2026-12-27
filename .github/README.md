@@ -10,9 +10,9 @@ CrossPoint 公式の v2.1.0 をもとにしています。
 *このフォークの描画処理をパソコン上で実行して作った画像です（実機の写真ではありません）。本文は泉鏡花「高野聖」、書体は Noto Serif JP です。*
 
 > [!IMPORTANT]
-> **BOOX Picco での動作確認だけを目的とした、個人のプロジェクトです。**
+> **BOOX Picco での動作確認を目的とした、個人のプロジェクトです。**
 > CrossPoint 公式が対応しているほかの端末でも動く可能性はありますが、制作者が動作を確認したのは BOOX Picco だけです。
-> 現在配布している bin は、動作を確認した Picco 向けにビルドしたものです。ほかの端末で試す場合は、その端末向けにご自身でビルドしてください。
+> 配布している bin も、動作を確認したのは Picco 向けだけです。ほかの端末向けの bin は、ビルドしただけで動作を確認していません。
 > 動作は保証しません。書き込みは自己責任で行ってください。
 
 ## できること
@@ -44,12 +44,34 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 
 ### 書き込み
 
-[リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、ビルド済みのファームウェア `crosspoint-<版>-picco.bin` をダウンロードします。
-[CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)で BOOX Picco を選び、`Advanced options` の `Custom .bin` に指定します。
+[リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、端末に合ったファームウェアをダウンロードします。
+[CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)で端末を選び、`Advanced options` の `Custom .bin` に指定します。
+
+| 端末 | ファイル名 | 動作確認 |
+| --- | --- | --- |
+| BOOX Picco | `crosspoint-<版>-picco.bin` | 確認済み |
+| Xteink X3、X4 | `crosspoint-<版>-x3-x4.bin` | 未確認 |
+| Xteink X4 Pro | `crosspoint-<版>-x4pro.bin` | 未確認 |
+| Xteink X4 Classic（X4C） | `crosspoint-<版>-x4c.bin` | 未確認 |
+| Seeed reTerminal Sticky | `crosspoint-<版>-sticky.bin` | 未確認 |
+| M5PaperMono | `crosspoint-<版>-papermono.bin` | 未確認 |
+| Metalio E-Ink 4 | `crosspoint-<版>-metalio_eink4.bin` | 未確認 |
+| EEGOREAD A4 | `crosspoint-<版>-eego_a4.bin` | 未確認 |
+| OnePage Reader | `crosspoint-<版>-onepage.bin` | 未確認 |
+| Waveshare ESP32-S3-ePaper-3.97 | `crosspoint-<版>-ws397.bin` | 未確認 |
+
+#### BOOX Picco の場合
 
 書き込むと純正のアプリは上書きされます。CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
 純正に戻す可能性がある場合は、先にバックアップを取ってください。
 **作業の前に、必ず[書き込み手順](../docs/vertical-writing.md#picco-への書き込み)を読んでください。**
+
+#### ほかの端末の場合
+
+上記の書き込みページの案内に従ってください。端末の選択肢には、表の全機種が含まれています（2026年12月時点）。
+
+- USB からの書き込みがロックされた Xteink の端末には、Xteink Unlocker を使う場合も含めて、書き込まないでください。CrossPoint 公式は、ロックされた端末に CrossPoint と CrossInk 以外のファームウェアを書き込むと、端末が起動しなくなったり、ほかのファームウェアに戻せなくなったりするおそれがあると[警告しています](../README.md#usb-locked-devices-xteink-unlocker)。
+- 端末の `Check for Updates` は使わないでください。CrossPoint 公式の新しい版に置き換わり、縦書きの機能がなくなります。このフォークの更新版は、リリースからダウンロードして書き込んでください。
 
 ### 日本語フォント
 
@@ -92,11 +114,14 @@ cd crosspoint-tategaki-for-boox-picco
 pio run -e picco
 ```
 
+ほかの端末向けにビルドする場合は、`picco` をその端末の環境名に変えてください。環境名は [platformio.ini](../platformio.ini) にあります（Xteink X3、X4 は `default`）。
+
 ## 主な制限
 
 - 新しい Picco の一部では、タッチ用の部品が異なるためタッチ操作ができません（CrossPoint 公式 v2.1.0 と共通の問題、[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
 - 3桁以上の半角数字と半角の `!?` は、横に倒して表示します。
 - 縦書きではドロップキャップと Focus Reading を使えません。
+- 著作権保護技術の LCP で保護された本には対応していません。CrossPoint 公式のリリースだけに含まれるキーが必要なためです。
 
 ほかの制限は[仕様書の「既知の制限」](../docs/vertical-writing-spec.md#既知の制限)にあります。
 
@@ -127,9 +152,9 @@ This is an unofficial fork of [CrossPoint Reader](https://github.com/crosspoint-
 The image at the top of this page was made by running this fork's rendering code on a computer. It is not a photo of the device.
 
 > [!IMPORTANT]
-> **This is a personal project, meant only for trying vertical writing on the BOOX Picco.**
+> **This is a personal project, made to try vertical writing on the BOOX Picco.**
 > It may also run on the other devices that the official CrossPoint supports, but the author has tested it only on the BOOX Picco.
-> The released firmware file is currently built for the Picco, the device it has been tested on. To try another device, build the firmware for that device yourself.
+> The same goes for the released firmware files: only the one for the Picco has been tested. The files for other devices have been built but never run on a device.
 > There is no warranty. Flash it at your own risk.
 
 ## Features
@@ -156,13 +181,36 @@ The [specification and implementation notes](../docs/vertical-writing-spec.md#ve
 
 ### Flashing
 
+Download the file for your device from [Releases](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases).
+
+| Device | File | Tested |
+| --- | --- | --- |
+| BOOX Picco | `crosspoint-<version>-picco.bin` | Yes |
+| Xteink X3, X4 | `crosspoint-<version>-x3-x4.bin` | No |
+| Xteink X4 Pro | `crosspoint-<version>-x4pro.bin` | No |
+| Xteink X4 Classic (X4C) | `crosspoint-<version>-x4c.bin` | No |
+| Seeed reTerminal Sticky | `crosspoint-<version>-sticky.bin` | No |
+| M5PaperMono | `crosspoint-<version>-papermono.bin` | No |
+| Metalio E-Ink 4 | `crosspoint-<version>-metalio_eink4.bin` | No |
+| EEGOREAD A4 | `crosspoint-<version>-eego_a4.bin` | No |
+| OnePage Reader | `crosspoint-<version>-onepage.bin` | No |
+| Waveshare ESP32-S3-ePaper-3.97 | `crosspoint-<version>-ws397.bin` | No |
+
+#### BOOX Picco
+
 1. **Back up the original firmware first if you may want to return to it.** Flashing overwrites the stock app, and the CrossPoint site does not offer the stock Picco firmware. In desktop Chrome or Edge, use `Back up full flash` at <https://crosspointreader.com/debug>. Do not publish the backup, because it may contain your Wi-Fi settings.
-2. Download `crosspoint-<version>-picco.bin` from [Releases](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases).
-3. Connect the Picco over USB. If it still runs the stock firmware, hold the power and volume-up buttons together for at least 10 seconds to enter flashing mode. Do this before the backup too.
-4. Open <https://crosspointreader.com/install>, choose `BOOX`, then `BOOX Picco`. Under `Advanced options`, choose `Custom .bin`, select the file, and press `Flash`.
-5. Keep the cable connected until `Installation complete` appears, then hold the power button to restart.
+2. Connect the Picco over USB. If it still runs the stock firmware, hold the power and volume-up buttons together for at least 10 seconds to enter flashing mode. Do this before the backup too.
+3. Open <https://crosspointreader.com/install>, choose `BOOX`, then `BOOX Picco`. Under `Advanced options`, choose `Custom .bin`, select the file, and press `Flash`.
+4. Keep the cable connected until `Installation complete` appears, then hold the power button to restart.
 
 If you build the firmware yourself, use `firmware.bin`. Do not use `firmware.factory.bin`, which also contains areas other than the app.
+
+#### Other devices
+
+Open <https://crosspointreader.com/install>, choose your device, and select the file with `Custom .bin` under `Advanced options`. As of December 2026, the page lists every device in the table.
+
+- Do not flash an Xteink device whose USB flashing is locked, even with the Xteink Unlocker. The official CrossPoint [warns](../README.md#usb-locked-devices-xteink-unlocker) that firmware other than CrossPoint and CrossInk can permanently brick a locked device or leave it stuck on that firmware.
+- Do not use `Check for Updates` on the device. It installs newer official CrossPoint releases, which have no vertical writing. To update this fork, download and flash a newer release.
 
 ### Japanese fonts
 
@@ -199,11 +247,14 @@ cd crosspoint-tategaki-for-boox-picco
 pio run -e picco
 ```
 
+To build for another device, replace `picco` with the environment name for that device in [platformio.ini](../platformio.ini) (`default` for the Xteink X3 and X4).
+
 ## Main limitations
 
 - Touch does not work on some newer Picco units, which use a different touch controller. The official CrossPoint v2.1.0 has the same problem ([Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)).
 - Half-width numbers of three or more digits and half-width `!?` are drawn sideways.
 - Drop caps and Focus Reading are not available on vertical pages.
+- Books protected with LCP are not supported. They need a key that only the official CrossPoint releases contain.
 
 See [Known limitations](../docs/vertical-writing-spec.md#known-limitations) for the full list.
 

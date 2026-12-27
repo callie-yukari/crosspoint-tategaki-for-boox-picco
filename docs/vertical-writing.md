@@ -76,17 +76,19 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 2. 作業用ブランチで、取り込みたいタグを `git merge` します。
 3. `SECTION_FILE_VERSION` と `BOOK_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
    CrossPoint 公式と番号が重ならないように、それぞれ 120 と 112 から始めています。
-4. `.github/workflows/release.yml` が競合した場合は、削除したままにします。このフォークでは `release-picco.yml` を使います。
+4. `.github/workflows/release.yml` が競合した場合は、このフォークのタグ形式の確認、PR でのビルド、`SHA256SUMS` の作成を残します。
+   対応機種が増えた場合は、`.github/README.md` の端末の表（日本語と英語）にも追加します。
 5. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。
 
 ## リリースするとき
 
 1. `v2.1.0-tategaki.1` のようなタグで、GitHub のリリースを公開します。
    `2.1.0` の部分は `platformio.ini` の `version` と同じ値にし、末尾の番号はリリースのたびに1つ増やします。
-2. `release-picco.yml` がタグのソースをビルドし、Picco 用の bin、`LICENSE`、`SHA256SUMS` をリリースに添付します。
+   プレリリースには設定しません。端末の更新機能が、同じ版番号の CrossPoint 公式を新しい版と判断するためです。
+2. `release.yml` がタグのソースをビルドし、対応する全機種の bin、`LICENSE`、`SHA256SUMS` をリリースに添付します。
    タグの形式や版番号が合わない場合は、ビルドせずにエラーで終了します。
 
-`release-picco.yml` か `scripts/build_release_license.py` を変更する PR では、同じビルドだけを行い、公開はしません。
+`release.yml` か `scripts/build_release_license.py` を変更する PR では、同じビルドだけを行い、公開はしません。
 
 ## 制限
 
