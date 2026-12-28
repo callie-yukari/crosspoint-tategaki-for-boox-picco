@@ -75,7 +75,7 @@ CSS の `writing-mode` は参照しません。OPF だけで判定すれば、�
 | --- | --- |
 | 正立 | 漢字、仮名、ハングル、全角英数字、`、。，．・！？；` など、「行とともに回転」にない全角文字 |
 | 正立し、送り幅を1文字分に固定 | `※`、`①`、`Ⅲ`、`№`、`℃`、`‼`、`⁉`、`■`、`★`、`♪` など、全角幅で使われる記号 |
-| 縦中横 | 前後に英文字やほかの半角記号が付かない、1～2桁の半角数字と、`!?`、`!!`、`??`、`?!`。CSS で縦中横を指定した、4文字までの半角文字 |
+| 縦中横 | 同じ語の中で前後にほかの ASCII 文字が付かない、1～2桁の半角数字と、`!?`、`!!`、`??`、`?!`。CSS で縦中横を指定した、4文字までの半角文字 |
 | 行とともに回転 | 英文、縦中横の指定がない3桁以上の半角数字、括弧類、`ー`、`—`、`―`、`…`、`‥`、`〜`、`～`、`：`、`＝`、`＜`、`＞`、`－`、引用符など、上のどれにも当てはまらない文字 |
 
 記号の送り幅を固定するのは、書体によって字幅が異なり、行の中で間隔がばらつくためです。
@@ -87,6 +87,13 @@ CSS の `writing-mode` は参照しません。OPF だけで判定すれば、�
 `8月26日` の `8` と `26` は、それぞれ1文字分の枠に横に並べ、中央にそろえます。
 `2026年` の `2026`、`5G`、`10%`、`12:30` は、連なり全体を回転させます。
 数字だけを抜き出すと、`5G` の `5` が正立して `G` が倒れるためです。
+
+縦中横にするかどうかは語ごとに判定し、隣の文字は ASCII 文字だけを調べます。
+そのため、次の場合は、ひと続きに見える文字列でも一部の数字だけが縦中横になります。
+
+- ハイフンやダッシュなどの後と、太字などの書式が変わる所では、語が分かれます。`10-20` は `10-` が回転し、`20` が縦中横になります。`2026-12-26` で縦中横になるのは、最後の `26` だけです。
+- `°`、`£`、`×`、`é` など、ASCII 以外の文字が隣にあっても、数字は縦中横になります。`25°C` は `25` が縦中横になり、`°` と `C` が回転します。
+
 `!?` や `!!` のように、半角の感嘆符と疑問符が2つだけ続く場合も、同じように1文字分の枠に並べます。
 
 本が CSS の `text-combine-upright: all` で縦中横を指定している場合は、その指定に従います。
@@ -154,7 +161,7 @@ CSS の `text-emphasis` と `text-emphasis-style` で指定された圏点を、
 
 - 使用できる形は、ゴマ、小さい丸、丸、二重丸、三角（それぞれ黒と白）と、引用符で囲んだ文字の先頭の1文字です。`filled` または `open` だけを指定した場合はゴマにします。
 - `open dot` は `open circle` と同じ `○` で表示します。引用符の中が `"\25CF"` のようなエスケープや、U+FFFF より後の文字の場合は、ゴマにします。
-- 句読点、括弧、空白、半角文字と、`※` や `★` などの記号には付けません。`％` や `〒` などの全角記号には付けます。
+- 句読点、括弧、空白、半角文字と、`※` や `★` などの記号には付けません。`％` や `〒` など、正立する全角記号には付けます。行とともに回転する文字のうち、`ー` には付け、`〜`、`：`、`＝` などには付けません。
 - フリガナのある文字では、フリガナを優先し、圏点を付けません。
 - `text-emphasis-position` と色の指定は無視します。`-webkit-` や `-epub-` の付いた名前にも対応します。
 
@@ -223,6 +230,10 @@ CSS の `margin-top` や `border-left` は画面上の辺を指します。
 ボタンの前後を自動で入れ替えないのは、端末によってボタンの配置が異なるためです。
 BOOX Picco の音量ボタンは上下に並んでいるため、入れ替えると直感に反します。
 左右の側面、または画面の下の左右にボタンがある端末では、ページの進む向きと合わせたほうが自然な場合があるため、設定で選べるようにしました。
+設定の名前は `Reverse in Vertical Books` で、`Settings > Controls` の `Side buttons` と `Front buttons` に別々にあります。初期値はどちらもオフです。
+
+- `Front buttons` の設定は、タッチ操作に対応していない端末だけに表示します。
+- `Side buttons` の `Layout (reader only)` で両方のボタンを同じ方向に割り当てている場合、側面のボタンの設定は動作に影響しません。
 
 リンクの位置は組版の完了時に画面の座標へ変換して保存します。これにより、タップの判定では座標の変換を意識する必要がなくなります。
 
@@ -236,6 +247,11 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | `section.bin` のヘッダー | `writingMode`（`u8`） | 設定が変わったときの再組版 |
 | `section.bin` の各ページの先頭 | `verticalWidth`（`u16`、0 は横書き） | ページの向きと回転の基準 |
 | `css_rules.cache` の各スタイル（`textTransform` の後） | `textCombine`（`u8`、0 は `none`、1 は `all`、2 は指定なし）、`emphasisMark`（`u16`、0 は指定なし、1 は `none`、ほかは圏点の文字） | 縦中横と圏点の指定 |
+
+既存の項目にも、次の変更があります。
+
+- `css_rules.cache` の `textDecoration` に、上線を表すフラグ `0x04` を追加しました。
+- `section.bin` では、CSS の指定で縦中横にした語に、描画用の文字列を元の文字列とは別に保存します。この文字列は、先頭に `0x01` を付けて通常の語と区別します。
 
 ページ自体に向きを記録しているため、描画時に設定や本の情報を参照する必要はありません。
 版番号は CrossPoint 公式と重ならないように離れた値から始めています。
@@ -251,7 +267,7 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | --- | --- | --- |
 | 設定の3択、右から左へ伸びる進捗バー | あり | 同じ仕様 |
 | 自動判定 | OPF の方向と言語コード | 同じ条件。`ja-JP` のような言語コードにも対応 |
-| 1～2桁の数字の縦中横 | あり | 同じ仕様。`!?` などの2文字と CSS の指定にも対応 |
+| 1～2桁の数字の縦中横 | あり | 基本は同じ仕様。`!?` などの2文字と CSS の指定にも対応。crosspoint-jp では、`10-20` や `25°C` は全体を回転する |
 | 小書き仮名の移動 | 右11%、上10% | 同じ値 |
 | 全角スペースによる字下げの調整 | あり | 同じ仕様 |
 | 組版 | 縦書き専用の列の組版 | 横書きの組版を回転 |
@@ -321,7 +337,8 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
 | `EpubReaderActivity::loop()`、`BaseTheme::drawStatusBar()` | タッチによるページ送りと進捗バーの向き |
 | `ReaderUtils::detectPageTurn()` | ページ送りボタンの向き |
-| `test/vertical_text/VerticalTextTest.cpp`、`test/test_vertical_page_turn.py` | 自動テスト |
+| `test/vertical_text/VerticalTextTest.cpp`、`test/test_vertical_page_turn.py` | 縦書きの自動テスト |
+| `CssParserTest.cpp`、`ContentOpfParserTest.cpp`、`BookMetadataCacheTest.cpp`、`test/test_clipping_selection_text.py` | 既存の自動テストへの追加（CSS、OPF、`book.bin`、文字の選択） |
 
 ---
 
@@ -402,7 +419,7 @@ Text is split into runs of characters that share an orientation, and drawn run b
 | --- | --- |
 | Upright | Kanji, kana, Hangul, fullwidth letters and digits, and fullwidth characters not listed under "Rotated with the line", such as `、。，．・！？；` |
 | Upright, with the advance fixed to one em | Symbols used at full width, such as `※`, `①`, `Ⅲ`, `№`, `℃`, `‼`, `⁉`, `■`, `★`, `♪` |
-| Tate-chu-yoko (horizontal in vertical) | One or two halfwidth digits, and `!?`, `!!`, `??`, `?!`, with no Latin letters or other halfwidth symbols next to them. Up to four halfwidth characters that the CSS of the book combines |
+| Tate-chu-yoko (horizontal in vertical) | One or two halfwidth digits, and `!?`, `!!`, `??`, `?!`, with no other ASCII characters next to them in the same word. Up to four halfwidth characters that the CSS of the book combines |
 | Rotated with the line | Latin text, three or more halfwidth digits that the CSS does not combine, brackets, `ー`, `—`, `―`, `…`, `‥`, `〜`, `～`, `：`, `＝`, `＜`, `＞`, `－`, quotation marks, and anything not covered above |
 
 The advance of symbols is fixed because their width differs between typefaces, which would make the spacing in a line uneven.
@@ -414,6 +431,13 @@ The table was made for this fork and centers on characters found in Japanese boo
 In `8月26日`, `8` and `26` are each set horizontally in a one-em cell and centered.
 In `2026年`, `5G`, `10%`, and `12:30`, the whole run of halfwidth characters is rotated.
 If digits were picked out on their own, the `5` in `5G` would stand upright while the `G` lay on its side.
+
+The decision is made word by word, and only ASCII characters count as neighbors.
+In these cases, only some of the digits in what looks like one string are therefore set as tate-chu-yoko.
+
+- A word is split after a hyphen, dash, or similar character, and where the formatting changes, for example to bold. In `10-20`, `10-` is rotated and `20` is tate-chu-yoko. In `2026-12-26`, only the last `26` is tate-chu-yoko.
+- Digits next to a non-ASCII character, such as `°`, `£`, `×`, or `é`, are still combined. In `25°C`, `25` is tate-chu-yoko, and `°` and `C` are rotated.
+
 Two halfwidth exclamation or question marks on their own, such as `!?` and `!!`, are set in a one-em cell in the same way.
 
 If the book asks for tate-chu-yoko with the CSS `text-combine-upright: all`, that is followed.
@@ -480,7 +504,7 @@ Each marked character becomes a word of its own, with the mark as its furigana, 
 
 - The available shapes are sesame, dot, circle, double circle, and triangle, each filled or open, and the first character of a string in quotation marks. `filled` or `open` on its own selects sesame.
 - `open dot` uses the same `○` as `open circle`. Escapes such as `"\25CF"` and characters above U+FFFF become sesame.
-- Punctuation, brackets, spaces, halfwidth characters, and symbols such as `※` and `★` get no mark. Fullwidth symbols such as `％` and `〒` do.
+- Punctuation, brackets, spaces, halfwidth characters, and symbols such as `※` and `★` get no mark. Upright fullwidth symbols such as `％` and `〒` do. Among the characters that rotate with the line, `ー` gets a mark, but `〜`, `：`, `＝`, and similar ones do not.
 - Characters with furigana keep the furigana and get no mark.
 - `text-emphasis-position` and the color are ignored. Names with `-webkit-` or `-epub-` also work.
 
@@ -549,6 +573,10 @@ Numbers in ordered lists, such as `1.`, are rotated because they include a halfw
 The buttons are not swapped automatically because their arrangement differs between devices.
 The volume buttons of the BOOX Picco are stacked vertically, so swapping them feels wrong.
 On devices with buttons on the left and right sides or below the screen, matching the direction of the pages can feel more natural, so this is a setting.
+The setting is named `Reverse in Vertical Books`. It appears separately under `Side buttons` and `Front buttons` in `Settings > Controls`, and both are off by default.
+
+- The one under `Front buttons` is shown only on devices without touch.
+- The one under `Side buttons` has no effect when `Layout (reader only)` assigns the same direction to both buttons.
 
 Link positions are converted to screen coordinates when layout finishes, and saved that way. Tap handling therefore does not need to convert them.
 
@@ -562,6 +590,11 @@ CrossPoint saves layout results to files and reuses them. Vertical writing adds 
 | `section.bin` header | `writingMode` (`u8`) | New layout when the setting changes |
 | Start of each page in `section.bin` | `verticalWidth` (`u16`, 0 for horizontal) | Direction of the page and origin of the rotation |
 | Each style in `css_rules.cache`, after `textTransform` | `textCombine` (`u8`: 0 `none`, 1 `all`, 2 not declared), `emphasisMark` (`u16`: 0 not declared, 1 `none`, otherwise the mark character) | Tate-chu-yoko and emphasis marks |
+
+Two existing fields also changed.
+
+- In `textDecoration` in `css_rules.cache`, the new flag `0x04` means overline.
+- In `section.bin`, a word that CSS sets as tate-chu-yoko has a separate string for drawing, stored in addition to its original text. This string starts with `0x01`, which sets it apart from ordinary words.
 
 Because each page records its own direction, drawing does not need to look at the settings or the book.
 Version numbers start from values far from those of the official CrossPoint so that they do not collide.
@@ -577,7 +610,7 @@ The table compares this fork with commit `e38baecc` of that project.
 | --- | --- | --- |
 | Three-way setting, progress bar growing from right to left | Yes | Same behavior |
 | Automatic detection | OPF direction and language code | Same conditions. Also accepts codes such as `ja-JP` |
-| Tate-chu-yoko for one or two digits | Yes | Same behavior. Also supports pairs such as `!?` and the CSS property |
+| Tate-chu-yoko for one or two digits | Yes | Mostly the same. Also supports pairs such as `!?` and the CSS property. In crosspoint-jp, `10-20` and `25°C` are rotated as a whole |
 | Small kana offset | 11% right, 10% up | Same values |
 | No extra indent after an ideographic space | Yes | Same behavior |
 | Layout | Separate column layout for vertical text | Rotated horizontal layout |
@@ -647,4 +680,5 @@ Also test partial screen drawing and other screen orientations. If the clip rect
 | `ClipSelectionActivity`, `EpubReaderUtils::linkAtPoint()` | Text selection and link taps |
 | `EpubReaderActivity::loop()`, `BaseTheme::drawStatusBar()` | Direction of touch page turning and the progress bar |
 | `ReaderUtils::detectPageTurn()` | Direction of the page-turn buttons |
-| `test/vertical_text/VerticalTextTest.cpp`, `test/test_vertical_page_turn.py` | Automated tests |
+| `test/vertical_text/VerticalTextTest.cpp`, `test/test_vertical_page_turn.py` | Automated tests for vertical writing |
+| `CssParserTest.cpp`, `ContentOpfParserTest.cpp`, `BookMetadataCacheTest.cpp`, `test/test_clipping_selection_text.py` | Additions to existing automated tests (CSS, OPF, `book.bin`, and text selection) |
