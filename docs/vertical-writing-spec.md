@@ -8,7 +8,7 @@ CrossPoint やほかの電子書籍リーダーに、縦書きを独自に実装
 
 この文書の内容は、CrossPoint 公式 v2.1.0 から派生したこのフォークのコードに基づいています。
 表示はパソコン上で描画処理を実行して確認しました。
-BOOX Picco の実機では全体の表示とフリガナを確認しています。圏点、CSS による縦中横、行の中の外字画像は、まだ実機で確認していません。ほかの端末では動作を確認していません。
+BOOX Picco の実機では、全体の表示、フリガナ、圏点、傍線、CSS による縦中横、行の中の外字画像を確認しています。ほかの端末では動作を確認していません。
 
 ## 基本方針: 横書きの組版結果を90度回転する
 
@@ -335,7 +335,7 @@ Usage and flashing instructions are in [vertical-writing.md](vertical-writing.md
 
 The content follows the code of this fork, which is based on the official CrossPoint v2.1.0.
 The output was checked by running the rendering code on a computer.
-On a real BOOX Picco, the overall appearance and furigana have been checked. Emphasis marks, tate-chu-yoko from CSS, and images in a line have not been checked on it yet. No other device has been tested.
+On a real BOOX Picco, the overall appearance, furigana, emphasis marks, side lines, tate-chu-yoko from CSS, and images in a line have been checked. No other device has been tested.
 
 ## Approach: turn the horizontal layout by 90 degrees
 

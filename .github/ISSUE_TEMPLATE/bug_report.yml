@@ -1,70 +1,63 @@
-name: Bug Report
-description: Report an issue or unexpected behavior
-title: "Short, descriptive title of the issue"
-labels: ["bug", "triage"]
+name: 不具合の報告 / Bug report
+description: このフォークの不具合を報告する / Report a problem in this fork
+title: "不具合の内容を短く / Short description of the problem"
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report this bug! Please fill out the details below.
+        日本語でも英語でも書き込めます。CrossPoint 公式のファームウェアでも起きる不具合は、[CrossPoint 公式の Issue](https://github.com/crosspoint-reader/crosspoint-reader/issues) に報告してください。
+
+        You can write in Japanese or English. If the problem also happens with the official CrossPoint firmware, please report it in the [official issues](https://github.com/crosspoint-reader/crosspoint-reader/issues).
 
   - type: dropdown
     id: device
     attributes:
-      label: Device
-      description: Which device does this happen on? Pick "Other" for boards CrossPoint does not release firmware for — those are maintained in their own port repositories.
+      label: 端末 / Device
+      description: 制作者が動作を確認しているのは BOOX Picco だけです。 / The author has tested only the BOOX Picco.
       options:
+        - BOOX Picco
         - Xteink X3
         - Xteink X4
-        - Xteink X4 Classic
         - Xteink X4 Pro
-        - Seeed Sticky
-        - M5Stack Paper Mono
-        - Other / not listed
+        - Xteink X4 Classic
+        - Seeed reTerminal Sticky
+        - M5PaperMono
+        - Metalio E-Ink 4
+        - EEGOREAD A4
+        - OnePage Reader
+        - Waveshare ESP32-S3-ePaper-3.97
+        - その他 / Other
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: Affected Version
-      description: What version of the project/library are you using? (e.g., v1.2.3, master branch commit SHA)
-      placeholder: Ex. v1.2.3
+      label: バージョン / Version
+      description: リリースのバージョン。自分でビルドした場合はコミット ID。 / The release version, or the commit ID if you built it yourself.
+      placeholder: v2.1.0-tategaki.1
     validations:
       required: true
 
   - type: textarea
     id: bug-description
     attributes:
-      label: Describe the Bug
-      description: A clear and concise description of what the bug is.
-      placeholder:
+      label: 不具合の内容 / What happens
+      description: 画面の写真があれば添付してください。著作権のある本は添付しないでください。 / Add a photo of the screen if you can. Do not attach copyrighted books.
     validations:
       required: true
 
   - type: textarea
     id: steps-to-reproduce
     attributes:
-      label: Steps to Reproduce
-      description: Clearly list the steps necessary to reproduce the unexpected behavior.
-      placeholder: |
-        1. Go to '...'
-        2. Select '...'
-        3. Crash
+      label: 再現の手順 / Steps to reproduce
     validations:
       required: true
 
   - type: textarea
     id: expected-behavior
     attributes:
-      label: Expected Behavior
-      description: A clear and concise description of what you expected to happen.
+      label: 期待する動作 / Expected behavior
     validations:
       required: true
-
-  - type: textarea
-    id: logs
-    attributes:
-      label: Relevant Log Output/Screenshots
-      description: If applicable, error messages, or log output to help explain your problem. You can drag and drop images here.
-      render: shell

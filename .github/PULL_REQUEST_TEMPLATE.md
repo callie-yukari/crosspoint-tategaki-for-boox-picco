@@ -1,36 +1,22 @@
-## Summary
+## 概要 / Summary
 
-* **What is the goal of this PR?** (e.g., Implements the new feature for file uploading.)
-* **What changes are included?**
+* 目的 / Goal:
+* 変更点 / Changes:
 
-## Scope Check
+このフォークで扱うのは、縦書きと日本語の文字組みに関する変更だけです。それ以外の変更は [CrossPoint 公式](https://github.com/crosspoint-reader/crosspoint-reader)に提案してください。
+This fork covers only vertical writing and Japanese typesetting. Send other changes to the [official CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader).
 
-CrossPoint is intentionally narrow. See [SCOPE.md](../blob/master/SCOPE.md) and [ROADMAP.md](../blob/master/ROADMAP.md).
-Please confirm:
+## 確認した内容 / Testing
 
-- [ ] I have read SCOPE.md and ROADMAP.md.
-- [ ] This PR is **not** a new built-in theme (themes are temporarily closed pending the move to SD-loaded themes).
-- [ ] This PR is **not** a new external network connector (sync engine, cloud storage, remote file access, etc.).
-- [ ] This PR is **not** an interactive app, writing tool, RSS/news/browser, media playback, or PDF feature.
-- [ ] The stock firmware does not already handle this well, **and** no other popular CrossPoint fork already does
-      (or, if one does, I explain why CrossPoint still needs it below).
-- [ ] If this PR touches `freeink-sdk/`, `lib/hal/`, the bootloader, OTA, or recovery code, I have coordinated with
-      the relevant maintainer.
+* 自動テストとビルド / Automated tests and builds:
+* 実機（機種名） / On a device (model):
 
-**If this PR was opened against the previous (broader) scope and was already in flight under Phase 0, link the
-relevant Discussion or issue so reviewers can see the history.**
+## 補足 / Additional context
 
-## Additional Context
-
-* Add any other information that might be helpful for the reviewer (e.g., performance implications, potential risks,
-  specific areas to focus on).
-* Memory / flash impact, if known.
+* メモリとファームウェアの大きさへの影響など / Memory and firmware size impact, for example:
 
 ---
 
-### AI Usage
-
-While CrossPoint doesn't have restrictions on AI tools in contributing, please be transparent about their usage as it
-helps set the right context for reviewers.
+### AI の使用 / AI usage
 
 Did you use AI tools to help write this code? _**< YES | PARTIALLY | NO >**_

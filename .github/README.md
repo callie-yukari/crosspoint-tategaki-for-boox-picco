@@ -12,6 +12,7 @@ CrossPoint 公式の v2.1.0 をもとにしています。
 > [!IMPORTANT]
 > **BOOX Picco での動作確認を目的とした、個人のプロジェクトです。**
 > CrossPoint 公式が対応しているほかの端末でも動く可能性はありますが、制作者が動作を確認したのは BOOX Picco だけです。
+> Picco でも、実機で確認したのは全体の表示、フリガナ、傍点、傍線、縦中横、外字画像が中心で、すべての機能は確認していません。
 > 動作は保証しません。書き込みは自己責任で行ってください。
 
 ## できること
@@ -61,8 +62,7 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 
 #### BOOX Picco の場合
 
-書き込むと純正のアプリは上書きされます。CrossPoint 公式のサイトに Picco の純正ファームウェアはありません。
-純正に戻す可能性がある場合は、先にバックアップを取ってください。
+書き込むと純正のアプリは上書きされます。純正に戻すときは、[Picco の公式サイト](https://www.booxtiles.com/firmware)から公式ファームウェアを書き込みます。
 **作業の前に、必ず[書き込み手順](../docs/vertical-writing.md#picco-への書き込み)を読んでください。**
 
 #### ほかの端末の場合
@@ -153,6 +153,7 @@ The image at the top of this page was made by running this fork's rendering code
 > [!IMPORTANT]
 > **This is a personal project, made to try vertical writing on the BOOX Picco.**
 > It may also run on the other devices that the official CrossPoint supports, but the author has tested it only on the BOOX Picco.
+> Even there, the checks on the device covered mainly the overall display, furigana, emphasis marks, side lines, tate-chu-yoko, and gaiji images, not every feature.
 > There is no warranty. Flash it at your own risk.
 
 ## Features
@@ -196,10 +197,11 @@ In theory, this fork runs on the following devices, which the official CrossPoin
 
 #### BOOX Picco
 
-1. **Back up the original firmware first if you may want to return to it.** Flashing overwrites the stock app, and the CrossPoint site does not offer the stock Picco firmware. In desktop Chrome or Edge, use `Back up full flash` at <https://crosspointreader.com/debug>. Do not publish the backup, because it may contain your Wi-Fi settings.
-2. Connect the Picco over USB. If it still runs the stock firmware, hold the power and volume-up buttons together for at least 10 seconds to enter flashing mode. Do this before the backup too.
-3. Open <https://crosspointreader.com/install>, choose `BOOX`, then `BOOX Picco`. Under `Advanced options`, choose `Custom .bin`, select the file, and press `Flash`.
-4. Keep the cable connected until `Installation complete` appears, then hold the power button to restart.
+Flashing overwrites the stock app. To return to it, flash the official firmware from the [official Picco site](https://www.booxtiles.com/firmware).
+
+1. Connect the Picco over USB. If it still runs the stock firmware, hold the power and volume-up buttons together for at least 10 seconds to enter flashing mode.
+2. In desktop Chrome or Edge, open <https://crosspointreader.com/install>, choose `BOOX`, then `BOOX Picco`. Under `Advanced options`, choose `Custom .bin`, select the file, and press `Flash`.
+3. Keep the cable connected until `Installation complete` appears, then hold the power button to restart.
 
 If you build the firmware yourself, use `firmware.bin`. Do not use `firmware.factory.bin`, which also contains areas other than the app.
 
