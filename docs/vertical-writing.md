@@ -11,6 +11,7 @@ CrossPoint 公式の [crosspoint-reader](https://github.com/crosspoint-reader/cr
 - **Horizontal** / **Vertical**: すべての本を横書き、または縦書きにします。
 
 縦書きの本では、画面の左側のタップと、左から右へのスワイプが「次のページ」になります。
+初期設定で使えるのはスワイプだけです。タップでもページを送るには、`Settings > Controls > Taps and gestures` の `Next Page` と `Previous Page` を `Tap & Swipe` にします。
 進捗バーは右から左へ伸びます。
 
 ページ送りボタンの向きは、初期設定では横書きの本と同じです。
@@ -67,6 +68,18 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 ### タッチ操作ができない場合
 
 新しい Picco の一部はタッチ用の部品が異なり、CrossPoint 公式 v2.1.0 とこのフォークではタッチ操作ができません（[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
+
+## 実機で表示を確認するとき
+
+[test/epubs/vertical-writing-check.epub](../test/epubs/vertical-writing-check.epub) は、縦書きの表示と操作を実機で確認するための本です。
+項目ごとに、見本と正しい表示の説明が並んでいます。最後に、長い文章の例として泉鏡花の小説「高野聖」の全文があります。
+
+1. 日本語フォントを端末に入れ、`Settings > Reader > Text Settings` の `Font` で選びます。
+2. EPUB を端末に転送して開き、最初のページの説明を読みます。
+3. 項目を順に見て、表示が説明と違う場合は、項目の番号、端末の機種、ファームウェアの版を控えます。
+
+表示の仕様を変えたときは、`scripts/generate_vertical_check_epub.py` の見本と説明を直し、`python3 scripts/generate_vertical_check_epub.py` で作り直します（Pillow が必要です）。
+「高野聖」の本文は、今ある EPUB からそのまま引き継がれます。
 
 ## 仕様と仕組み
 

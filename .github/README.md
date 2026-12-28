@@ -75,7 +75,7 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 ### 日本語フォント
 
 CrossPoint に内蔵されている本文用フォントには、日本語の文字が含まれていません。
-`Settings > Reader > Manage Fonts` で Noto Serif JP などをダウンロードし、`Font Family` で選んでください。
+`Settings > Reader > Manage Fonts` で Noto Serif JP などをダウンロードし、`Text Settings` の `Font` で選んでください。
 
 ### 縦書きの設定
 
@@ -86,6 +86,8 @@ CrossPoint に内蔵されている本文用フォントには、日本語の文
 | `Auto`（初期値） | 右から左へページを進める日本語・中国語の本を縦書きにする |
 | `Horizontal` | すべての本を横書きにする |
 | `Vertical` | すべての本を縦書きにする |
+
+表示や操作を実機で確認したい場合は、[確認用の EPUB](../test/epubs/vertical-writing-check.epub) を使えます。使い方は[こちら](../docs/vertical-writing.md#実機で表示を確認するとき)にあります。
 
 ### ページ送りボタンの反転
 
@@ -214,7 +216,7 @@ Open <https://crosspointreader.com/install>, choose your device, and select the 
 
 ### Japanese fonts
 
-The built-in reader fonts have no Japanese characters. Download a font such as Noto Serif JP under `Settings > Reader > Manage Fonts`, then select it under `Font Family`.
+The built-in reader fonts have no Japanese characters. Download a font such as Noto Serif JP under `Settings > Reader > Manage Fonts`, then select it under `Font` in `Text Settings`.
 
 ### Writing mode
 
@@ -225,6 +227,8 @@ Choose a mode under `Settings > Reader > Writing Mode`.
 | `Auto` (default) | Japanese and Chinese books that turn pages from right to left are vertical |
 | `Horizontal` | All books are horizontal |
 | `Vertical` | All books are vertical |
+
+To check the display and controls on your own device, use the [check EPUB](../test/epubs/vertical-writing-check.epub). It shows samples with descriptions of the correct result, in Japanese.
 
 ### Reversing the page-turn buttons
 
