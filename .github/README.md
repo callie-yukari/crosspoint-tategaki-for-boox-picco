@@ -31,7 +31,7 @@ CrossPoint 公式の更新を今後も取り込みやすいように、独自の
 
 縦書き専用の組版処理は作っていません。
 画面の幅と高さを入れ替えて CrossPoint 公式の処理で横書きとして組版し、描画するときに座標を右へ90度回転します。
-漢字、仮名、1～2桁の数字、句読点、画像などは、回転した座標の中で正立させます。
+漢字、仮名、数字、句読点、画像などは、回転した座標の中で正立させます。
 行分割、フリガナ、表などは CrossPoint 公式の処理をそのまま使うため、公式での改善を縦書きにも取り込みやすくなります。
 
 CrossPoint 公式にない機能のうち、縦書きと日本語の文字組みに関係しないものは追加していません。
@@ -118,7 +118,7 @@ pio run -e picco
 ## 主な制限
 
 - 新しい Picco の一部では、タッチ用の部品が異なるためタッチ操作ができません（CrossPoint 公式 v2.1.0 と共通の問題、[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
-- 3桁以上の半角数字は、横に倒して表示します。ただし、本に縦中横の指定がある4桁までの数字は、横に並べて表示します。
+- `iPhone15` や `10km` のように英字と組み合わせた半角数字は、横に倒して表示します。ただし、`5G` などの一部の表記と、本に縦中横の指定がある4文字までの語は正立させます。
 - 縦書きではドロップキャップと Focus Reading を使えません。
 - 著作権保護技術の LCP で保護された本には対応していません。CrossPoint 公式のリリースだけに含まれるキーが必要なためです。
 
@@ -170,7 +170,7 @@ Everything else is the same as the official CrossPoint. See the [official CrossP
 
 The fork keeps its own code to a minimum so that updates from the official CrossPoint stay easy to merge.
 
-It has no separate layout engine for vertical text. It swaps the width and height of the screen, runs CrossPoint's horizontal layout, and turns the coordinates 90 degrees clockwise when drawing. Kanji, kana, one- and two-digit numbers, punctuation, and images are then set upright within the turned page. Line breaking, furigana, and tables use CrossPoint's code as is, which makes it easier to bring its improvements to vertical pages.
+It has no separate layout engine for vertical text. It swaps the width and height of the screen, runs CrossPoint's horizontal layout, and turns the coordinates 90 degrees clockwise when drawing. Kanji, kana, numbers, punctuation, and images are then set upright within the turned page. Line breaking, furigana, and tables use CrossPoint's code as is, which makes it easier to bring its improvements to vertical pages.
 
 Apart from vertical writing and Japanese typesetting, the fork adds no features of its own. It also leaves the official CrossPoint README unchanged and keeps this file separately.
 
@@ -252,7 +252,7 @@ To build for another device, replace `picco` with the environment name for that 
 ## Main limitations
 
 - Touch does not work on some newer Picco units, which use a different touch controller. The official CrossPoint v2.1.0 has the same problem ([Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)).
-- Half-width numbers of three or more digits are drawn sideways, except numbers of up to four digits that the book marks as tate-chu-yoko.
+- Half-width digits combined with Latin letters, as in `iPhone15` and `10km`, are drawn sideways, except in a few forms such as `5G` and in words of up to four characters that the book marks as tate-chu-yoko.
 - Drop caps and Focus Reading are not available on vertical pages.
 - Books protected with LCP are not supported. They need a key that only the official CrossPoint releases contain.
 

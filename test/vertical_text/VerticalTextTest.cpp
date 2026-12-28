@@ -114,11 +114,56 @@ TEST(VerticalTextRuns, KanjiAndKanaStandUprightAndLatinRotates) {
   EXPECT_EQ(runsOf(""), Runs{});
 }
 
-TEST(VerticalTextRuns, OnlyOneOrTwoStandaloneDigitsAreTateChuYoko) {
+TEST(VerticalTextRuns, OneOrTwoDigitsAreTateChuYokoAndLongerNumbersStack) {
   EXPECT_EQ(runsOf("8月26日"), (Runs{"8T", "月U", "26T", "日U"}));
-  EXPECT_EQ(runsOf("2026年"), (Runs{"2026R", "年U"}));
-  EXPECT_EQ(runsOf("5G"), (Runs{"5GR"}));
+  EXPECT_EQ(runsOf("2026年"), (Runs{"2U", "0U", "2U", "6U", "年U"}));
+  EXPECT_EQ(runsOf("10,000円"), (Runs{"1U", "0U", ",U", "0U", "0U", "0U", "円U"}));
+  EXPECT_EQ(runsOf("3.5"), (Runs{"3U", ".U", "5U"}));
+  EXPECT_EQ(runsOf("1."), (Runs{"1T", ".U"}));
   EXPECT_EQ(runsOf("（12）"), (Runs{"（R", "12T", "）R"}));
+}
+
+TEST(VerticalTextRuns, SignsStandUprightWithTheirDigits) {
+  EXPECT_EQ(runsOf("10-20人"), (Runs{"10T", "-R", "20T", "人U"}));
+  EXPECT_EQ(runsOf("2026-12-26"), (Runs{"2U", "0U", "2U", "6U", "-R", "12T", "-R", "26T"}));
+  EXPECT_EQ(runsOf("25°Cだ"), (Runs{"25T", "°CT", "だU"}));
+  EXPECT_EQ(runsOf("45°"), (Runs{"45T", "°U"}));
+  EXPECT_EQ(runsOf("は£20"), (Runs{"はU", "£U", "20T"}));
+  EXPECT_EQ(runsOf("€5"), (Runs{"€U", "5T"}));
+  EXPECT_EQ(runsOf("100%"), (Runs{"1U", "0U", "0U", "%U"}));
+  EXPECT_EQ(runsOf("5×3"), (Runs{"5T", "×U", "3T"}));
+  EXPECT_EQ(runsOf("12:30"), (Runs{"12T", ":R", "30T"}));
+  EXPECT_EQ(runsOf("(10)"), (Runs{"(R", "10T", ")R"}));
+  EXPECT_EQ(runsOf("10〜20%"), (Runs{"10T", "〜R", "20T", "%U"}));
+  EXPECT_EQ(runsOf("10–20"), (Runs{"10T", "–R", "20T"}));
+  EXPECT_EQ(runsOf("’26"), (Runs{"’R", "26T"}));
+  // Other signs outside ASCII and Latin end the stretch, so the digits are judged without them.
+  EXPECT_EQ(runsOf("≥100"), (Runs{"≥R", "1U", "0U", "0U"}));
+}
+
+TEST(VerticalTextRuns, OneDigitAndACapitalAreTateChuYoko) {
+  EXPECT_EQ(runsOf("5Gで"), (Runs{"5GT", "でU"}));
+  EXPECT_EQ(runsOf("4K/8K"), (Runs{"4KT", "/U", "8KT"}));
+  for (const char* text : {"15G", "3.5G", "5GHz", "5g", "G5"}) {
+    EXPECT_EQ(runsOf(text), (Runs{std::string(text) + "R"})) << text;
+  }
+}
+
+TEST(VerticalTextRuns, DigitsInWordsTurnWithThem) {
+  for (const char* text : {"COVID-19", "10-year", "A4", "iPhone15", "5kg", "v2.1.0", "No.5", "é12", "12é", "3-D",
+                           "https://example.com/2026/12-26", "25°Cx", "5²", "1990’s", "don’t"}) {
+    EXPECT_EQ(runsOf(text), (Runs{std::string(text) + "R"})) << text;
+  }
+}
+
+TEST(VerticalTextRuns, CellsAreMeasuredInEms) {
+  const auto cells = [](const char* text) {
+    std::vector<int> result;
+    for (verticalText::Run run; verticalText::nextRun(text, run);) result.push_back(run.cell(20));
+    return result;
+  };
+  EXPECT_EQ(cells("1,000-25%"), (std::vector<int>{20, 10, 20, 20, 20, 0, 20, 20}));
+  EXPECT_EQ(cells("猫※A-1"), (std::vector<int>{0, 20, 0}));
 }
 
 TEST(VerticalTextRuns, TwoExclamationOrQuestionMarksAreTateChuYoko) {
@@ -127,7 +172,9 @@ TEST(VerticalTextRuns, TwoExclamationOrQuestionMarksAreTateChuYoko) {
   EXPECT_EQ(runsOf("え!"), (Runs{"えU", "!R"}));
   EXPECT_EQ(runsOf("え!!!"), (Runs{"えU", "!!!R"}));
   EXPECT_EQ(runsOf("Yes!?"), (Runs{"Yes!?R"}));
-  EXPECT_EQ(runsOf("1!"), (Runs{"1!R"}));
+  EXPECT_EQ(runsOf("1!"), (Runs{"1T", "!U"}));
+  EXPECT_EQ(runsOf("10!?"), (Runs{"10T", "!?T"}));
+  EXPECT_EQ(runsOf("10!!!"), (Runs{"10T", "!U", "!U", "!U"}));
 }
 
 TEST(VerticalTextRuns, ACombinedWordIsOneRun) {
@@ -311,6 +358,35 @@ TEST(VerticalPage, CombinedTextIsOneWordWithItsOwnForm) {
                                    "回"}));
   EXPECT_EQ(combined("12345"), (Runs{"第", "12345", "回"}));
   EXPECT_EQ(combined("猫"), (Runs{"第", "猫", "回"}));
+}
+
+TEST(VerticalPage, WordsKeepTheirDigitsAcrossHyphens) {
+  const auto words = [](const std::string& text) { return wordsOf(verticalPages("<p>" + text + "</p>")); };
+  EXPECT_EQ(words("COVID-19の"), (Runs{"COVID-19", "の"}));
+  EXPECT_EQ(words("COVID-19"), (Runs{"COVID-19"}));
+  EXPECT_EQ(words("は10-year"), (Runs{"は", "10-year"}));
+  EXPECT_EQ(words("5G-A"), (Runs{"5G-A"}));
+  // Only a split that would leave a number on its own is prevented.
+  EXPECT_EQ(words("well-known-19"), (Runs{"well-", "known-19"}));
+  EXPECT_EQ(words("well-known"), (Runs{"well-", "known"}));
+  EXPECT_EQ(words("COVID-19-variant"), (Runs{"COVID-19-", "variant"}));
+  EXPECT_EQ(words("iPhone15-Pro"), (Runs{"iPhone15-", "Pro"}));
+  // A number may still be split after its hyphens.
+  EXPECT_EQ(words("2026-12-26に"), (Runs{"2026-", "12-", "26", "に"}));
+}
+
+TEST(VerticalPage, LongTextIsNotCutInsideANumber) {
+  // Every alignment of the number against the parser's word buffer.
+  for (int lead = 0; lead < 70; ++lead) {
+    const auto words = wordsOf(verticalPages("<p>" + repeated("猫", lead) + "2026" + repeated("は", 70) + "</p>"));
+    EXPECT_EQ(std::count(words.begin(), words.end(), "2026"), 1) << lead;
+  }
+}
+
+TEST(HorizontalText, HyphensBesideDigitsStillAllowABreak) {
+  ParsedText paragraph;
+  paragraph.addWord("COVID-19", EpdFontFamily::REGULAR);
+  EXPECT_EQ(paragraph.size(), 2u);
 }
 
 TEST(VerticalPage, CharacterSizedImagesStayInTheLine) {

@@ -25,7 +25,7 @@ BOOX Picco の実機では、全体の表示、フリガナ、圏点、傍線、
 この方式では、行分割、フリガナ、行揃え、表、罫線、改ページに横書きの処理をそのまま使えます。
 括弧、ダッシュ、英文は、回転するだけで縦書きの向きになります。
 縦書き用に必要なのは、文字の分類、正立文字の描画、座標の変換にほぼ限られます。
-テストと文書を除く変更量は、追加が約1,090行、削除が約100行です。この中には、文字の選択、設定画面、ページ送りの変更も含まれます。
+テストと文書を除く変更量は、追加が約1,280行、削除が約100行です。この中には、文字の選択、設定画面、ページ送りの変更も含まれます。
 
 ### 座標の変換
 
@@ -75,33 +75,46 @@ CSS の `writing-mode` は参照しません。OPF だけで判定すれば、�
 | --- | --- |
 | 正立 | 漢字、仮名、ハングル、全角英数字、`、。，．・！？；` など、「行とともに回転」にない全角文字 |
 | 正立し、送り幅を1文字分に固定 | `※`、`①`、`Ⅲ`、`№`、`℃`、`‼`、`⁉`、`■`、`★`、`♪` など、全角幅で使われる記号 |
-| 縦中横 | 同じ語の中で前後にほかの ASCII 文字が付かない、1～2桁の半角数字と、`!?`、`!!`、`??`、`?!`。CSS で縦中横を指定した、4文字までの半角文字 |
-| 行とともに回転 | 英文、縦中横の指定がない3桁以上の半角数字、括弧類、`ー`、`—`、`―`、`…`、`‥`、`〜`、`～`、`：`、`＝`、`＜`、`＞`、`－`、引用符など、上のどれにも当てはまらない文字 |
+| 縦中横 | 1～2桁の半角数字、`5G` のような1桁の数字と大文字1字、数字に続く `°C` と `°F`、`!?`、`!!`、`??`、`?!`。CSS で縦中横を指定した、4文字までの半角文字 |
+| 1字ずつ正立 | 3桁以上の半角数字、小数、桁区切りのある数字と、数字に付く `%`、`£`、`×`、`/` などの半角記号 |
+| 行とともに回転 | 英文、英文に含まれる数字、括弧類、`-`、`:`、`ー`、`—`、`―`、`…`、`‥`、`〜`、`～`、`：`、`＝`、`＜`、`＞`、`－`、引用符など、上のどれにも当てはまらない文字 |
 
 記号の送り幅を固定するのは、書体によって字幅が異なり、行の中で間隔がばらつくためです。
-正確な文字の範囲は `VerticalText.h` の `isFullWidth()`、`rotatesWithLine()`、`isUprightSymbol()` にあります。
+正確な文字の範囲は `VerticalText.h` の `isFullWidth()`、`rotatesWithLine()`、`isUprightSymbol()`、`isUprightSign()` にあります。
 表は日本語の本で使われる文字を中心に独自に作りました。網羅的な分類が必要な場合は、[UAX #50](https://www.unicode.org/reports/tr50/) の `Vertical_Orientation` を使う方法もあります。
 
-### 縦中横
+### 半角数字と縦中横
 
-`8月26日` の `8` と `26` は、それぞれ1文字分の枠に横に並べ、中央にそろえます。
-`2026年` の `2026`、`5G`、`10%`、`12:30` は、連なり全体を回転させます。
-数字だけを抜き出すと、`5G` の `5` が正立して `G` が倒れるためです。
+半角の文字が続く範囲を調べ、数字と記号だけでできている場合は正立させます。
+単語、URL、型番のように英字を含む場合は、`5G` や `25°C` などの例外を除き、数字も含めて範囲全体を回転させます。
 
-縦中横にするかどうかは語ごとに判定し、隣の文字は ASCII 文字だけを調べます。
-そのため、次の場合は、ひと続きに見える文字列でも一部の数字だけが縦中横になります。
+| 例 | 表示 |
+| --- | --- |
+| `8月26日`、`5G` | 1～2桁の数字と、1桁の数字に続く大文字1字は、1文字分の枠に横に並べる（縦中横） |
+| `2026年`、`10,000`、`3.5` | 3桁以上の数字と、数字の間に `,` や `.` がある数字は、1字ずつ縦に並べる |
+| `10-20`、`2026-12-26`、`12:30`、`(10)` | 数字は上の規則で正立させ、ハイフン、コロン、括弧は回転させる。ハイフンは縦の線になる |
+| `10%`、`£20`、`5×3`、`1/2` | 記号も1字ずつ正立させる |
+| `25°C` | `25` と `°C` をそれぞれ縦中横にする |
+| `COVID-19`、`iPhone15`、`1990’s`、`A4`、`10km`、`https://example.com/2026/` | 全体を回転させる |
 
-- ハイフンやダッシュなどの後と、太字などの書式が変わる所では、語が分かれます。`10-20` は `10-` が回転し、`20` が縦中横になります。`2026-12-26` で縦中横になるのは、最後の `26` だけです。
-- `°`、`£`、`×`、`é` など、ASCII 以外の文字が隣にあっても、数字は縦中横になります。`25°C` は `25` が縦中横になり、`°` と `C` が回転します。
+- 英字を認めるのは1桁の数字に続く大文字1字と、`°` に続く `C` と `F` だけです。`15G`、`3.5G`、`5kg` は全体を回転させます。
+- 正立させる数字と記号の送り幅は1文字分です。`,` と `.` は半文字分とし、句読点と同じように右上へ置きます。
+- 対象は半角の文字と、`£`、`€`、`°`、`×`、`–`、`−`、`’` などの記号です。`²`、`½`、`§` が付いた数字は全体を回転させます。
+- `≥`、`√`、`→` など、上に挙げていない記号は範囲の区切りになります。`≥100` では `≥` だけが回転し、`100` は正立します。
+- 太字などの書式が途中で変わる場合は、前後を別々に判定します。たとえば `10` だけが太字の `10%` では、`%` が回転します。
+
+行分割の処理はハイフンの後で語を分けます。
+`COVID-19` をここで分けると `19` だけが正立します。そのため縦書きでは、分けた一方が数字だけになる場合、英字を含む範囲をハイフンの後で分けません。`2026-12-26` のような数字はハイフンの後で改行できます。
+1行に入らない長い語をハイフン以外の位置で分けるときも、数字だけが分かれる位置は、ほかに分けられる位置がない場合に限って使います。数字の途中で分ける場合は、範囲を示す記号と紛らわしいため、行末にハイフンを付けません。
 
 `!?` や `!!` のように、半角の感嘆符と疑問符が2つだけ続く場合も、同じように1文字分の枠に並べます。
 
 本が CSS の `text-combine-upright: all` で縦中横を指定している場合は、その指定に従います。
 
-- 対象は、半角の英数字と記号だけからなる4文字以内の語です。`100` や `A4` も横に並びます。5文字以上の語は、文字が小さくなりすぎるため回転させます。
+- 対象は、半角の英数字と記号だけからなる4文字以内の語です。`100` や `A4` も横に並びます。5文字以上の語は、文字が小さくなりすぎるため縦中横にせず、指定がない場合と同じ規則で表示します。
 - 幅が1文字分の1.25倍を超える場合は、1.25倍に収まるまで全体を縮小します。1文字分に収めないのは、3桁の数字が読みにくくなるためです。はみ出した部分は、行間に入ります。
 - 旧名の `text-combine` と `text-combine-horizontal`、`-webkit-` や `-epub-` の付いた名前も、同じ指定として扱います。旧名で使われる値 `horizontal` は `all` と同じです。
-- `none` は CSS による指定だけを取り消します。1～2桁の数字の自動の縦中横はそのまま適用します。`digits` は無視します。
+- `none` は CSS による指定だけを取り消します。半角数字の自動の縦中横と正立はそのまま適用します。`digits` は無視します。
 
 縦中横を指定した語は、途中で行を分けません。辞書の検索や文字の選択では、元の文字列として扱います。
 
@@ -117,7 +130,7 @@ CSS の `writing-mode` は参照しません。OPF だけで判定すれば、�
 横書き用の `、。，．` は枠の左下にあるため、縦書きでは右上に移動します。
 移動量を固定せず、字面の左右の余白と上下の余白をそれぞれ入れ替えます。
 
-- 右への移動量: `字幅 - (2 × 左の余白 + 字面の幅)`
+- 右への移動量: `字幅 - (2 × 左の余白 + 字面の幅)`。数字の間の半角の `,` と `.` では、`字幅` を `(字幅 + 1文字分) ÷ 2` に置き換え、数字の右端にそろえる
 - 上への移動量: 枠の上下の中央を基準に、字面を上下対称の位置へ移す量
 
 この計算では、句読点が枠の中央にある書体（繁体字中国語の書体など）では移動量がほぼ0になり、中央の位置が保たれます。
@@ -213,7 +226,7 @@ CSS の `margin-top` や `border-left` は画面上の辺を指します。
 
 表は全体が回転します。行は右から左へ、同じ行のセルは上から下へ並びます。
 水平線 `<hr>` は縦の線になります。
-番号付きリストの `1.` は、半角のピリオドが付くため回転します。
+番号付きリストの `1.` は番号を正立させ（2桁までは縦中横）、ピリオドを番号の右下に置きます。
 
 ## 操作
 
@@ -267,7 +280,8 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | --- | --- | --- |
 | 設定の3択、右から左へ伸びる進捗バー | あり | 同じ仕様 |
 | 自動判定 | OPF の方向と言語コード | 同じ条件。`ja-JP` のような言語コードにも対応 |
-| 1～2桁の数字の縦中横 | あり | 基本は同じ仕様。`!?` などの2文字と CSS の指定にも対応。crosspoint-jp では、`10-20` や `25°C` は全体を回転する |
+| 1～2桁の数字の縦中横 | あり | 基本は同じ仕様。`5G`、`°C`、`!?` などの2文字と CSS の指定にも対応 |
+| 3桁以上の数字と、`10-20` や `25°C` のように記号の付く数字 | 全体を回転 | 正立 |
 | 小書き仮名の移動 | 右11%、上10% | 同じ値 |
 | 全角スペースによる字下げの調整 | あり | 同じ仕様 |
 | 組版 | 縦書き専用の列の組版 | 横書きの組版を回転 |
@@ -285,8 +299,9 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 ## 既知の制限
 
 - `ー` や `〜` は通常の字形を回転するため、明朝体などでは、縦書き用字形とは線の形が異なる場合があります。
-- 3桁以上の半角数字と、番号付きリストの番号は、横に倒して表示します。ただし、縦中横の指定がある4桁までの数字は、横に並べて表示します。
-- 半角片仮名、`×`、`÷`、`±`、矢印、一部の絵文字も横に倒して表示します。`→` は下向きに見えます。
+- 英字の単位が付いた `10km` や `5kg` などの数字は、本に縦中横の指定がなければ横に倒して表示します。
+- 桁数の多い数字は1字ずつ縦に並べるため長くなります。列の多い表のように場所が足りない所では、数字をハイフンなしで分けます。分けた部分が2桁になると縦中横になるため、`2026` が `20` と `26` に見える場合があります。
+- 半角片仮名、矢印、数字と組み合わせていない `×`、`÷`、`±`、一部の絵文字も横に倒して表示します。`→` は下向きに見えます。
 - アラビア文字やインド系文字など、字形の合成が必要な文字は、横に倒して表示します。
 - 割注には対応していません。
 - 圏点、傍線の `overline`、CSS による縦中横、行の中の外字画像は、縦書きだけで使えます。横書きでは、CrossPoint 公式と同じように、圏点、上線、縦中横の指定を無視し、画像を独立した段落として配置します。
@@ -308,7 +323,7 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 
 確認には、次の内容を含む本が役立ちます。
 
-- `8月26日`、`2026年`、`5G`、`!?` が混在する文
+- `8月26日`、`2026年`、`10-20`、`25°C`、`5G`、`COVID-19`、`!?` が混在する文
 - 句読点やフリガナを含む圏点、行をまたぐ傍線
 - 段落の先頭、行末、改ページの前後にある外字画像
 - `「ー」`、`……`、連続する括弧、行頭と行末の句読点
@@ -334,6 +349,7 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | `CssParser.cpp`、`CssStyle.h` | 圏点、上線、縦中横の指定の読み取り |
 | `ChapterHtmlSlimParser` の `addEmphasizedWord()`、`addInlineImage()`、`placeInlineImages()` | 圏点と行の中の画像の配置 |
 | `ParsedText::combinedForm()` | CSS による縦中横 |
+| `ParsedText::setVertical()`、`keepDigitsInWords()` | 英字を含む語から数字だけが分かれるのを防ぐ処理 |
 | `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
 | `EpubReaderActivity::loop()`、`BaseTheme::drawStatusBar()` | タッチによるページ送りと進捗バーの向き |
 | `ReaderUtils::detectPageTurn()` | ページ送りボタンの向き |
@@ -369,7 +385,7 @@ There is no separate layout engine for vertical text. A page is made in three st
 With this approach, the horizontal code for line breaking, furigana, alignment, tables, rules, and page breaks is used as is.
 Brackets, dashes, and Latin text get their vertical orientation from the rotation alone.
 What remains is mostly character classification, drawing upright characters, and converting coordinates.
-Excluding tests and documents, the change adds about 1,090 lines and removes about 100. This includes text selection, settings, and page turning.
+Excluding tests and documents, the change adds about 1,280 lines and removes about 100. This includes text selection, settings, and page turning.
 
 ### Coordinate conversion
 
@@ -419,33 +435,46 @@ Text is split into runs of characters that share an orientation, and drawn run b
 | --- | --- |
 | Upright | Kanji, kana, Hangul, fullwidth letters and digits, and fullwidth characters not listed under "Rotated with the line", such as `、。，．・！？；` |
 | Upright, with the advance fixed to one em | Symbols used at full width, such as `※`, `①`, `Ⅲ`, `№`, `℃`, `‼`, `⁉`, `■`, `★`, `♪` |
-| Tate-chu-yoko (horizontal in vertical) | One or two halfwidth digits, and `!?`, `!!`, `??`, `?!`, with no other ASCII characters next to them in the same word. Up to four halfwidth characters that the CSS of the book combines |
-| Rotated with the line | Latin text, three or more halfwidth digits that the CSS does not combine, brackets, `ー`, `—`, `―`, `…`, `‥`, `〜`, `～`, `：`, `＝`, `＜`, `＞`, `－`, quotation marks, and anything not covered above |
+| Tate-chu-yoko (horizontal in vertical) | One or two halfwidth digits, one digit and one capital letter such as `5G`, `°C` and `°F` after a number, and `!?`, `!!`, `??`, `?!`. Up to four halfwidth characters that the CSS of the book combines |
+| Upright one by one | Halfwidth numbers of three or more digits, decimals, numbers with digit separators, and the halfwidth signs that go with digits, such as `%`, `£`, `×`, and `/` |
+| Rotated with the line | Latin text and the digits in it, brackets, `-`, `:`, `ー`, `—`, `―`, `…`, `‥`, `〜`, `～`, `：`, `＝`, `＜`, `＞`, `－`, quotation marks, and anything not covered above |
 
 The advance of symbols is fixed because their width differs between typefaces, which would make the spacing in a line uneven.
-The exact ranges are in `isFullWidth()`, `rotatesWithLine()`, and `isUprightSymbol()` in `VerticalText.h`.
+The exact ranges are in `isFullWidth()`, `rotatesWithLine()`, `isUprightSymbol()`, and `isUprightSign()` in `VerticalText.h`.
 The table was made for this fork and centers on characters found in Japanese books. If you need complete coverage, consider the `Vertical_Orientation` property of [UAX #50](https://www.unicode.org/reports/tr50/).
 
-### Tate-chu-yoko
+### Halfwidth digits and tate-chu-yoko
 
-In `8月26日`, `8` and `26` are each set horizontally in a one-em cell and centered.
-In `2026年`, `5G`, `10%`, and `12:30`, the whole run of halfwidth characters is rotated.
-If digits were picked out on their own, the `5` in `5G` would stand upright while the `G` lay on its side.
+Each stretch of halfwidth characters is examined as a whole. If it consists only of digits and signs, it is set upright.
+If it contains letters, as words, URLs, and model numbers do, the whole stretch is rotated, including its digits. `5G`, `25°C`, and similar forms are exceptions.
 
-The decision is made word by word, and only ASCII characters count as neighbors.
-In these cases, only some of the digits in what looks like one string are therefore set as tate-chu-yoko.
+| Example | Result |
+| --- | --- |
+| `8月26日`, `5G` | One or two digits, or one digit and one capital letter, are set horizontally in a one-em cell (tate-chu-yoko) |
+| `2026年`, `10,000`, `3.5` | Three or more digits, and numbers with `,` or `.` between digits, are stacked one by one |
+| `10-20`, `2026-12-26`, `12:30`, `(10)` | The digits follow the rules above. The hyphen, colon, and brackets are rotated, so the hyphen becomes a vertical line |
+| `10%`, `£20`, `5×3`, `1/2` | The signs are also set upright, one by one |
+| `25°C` | `25` and `°C` are each tate-chu-yoko |
+| `COVID-19`, `iPhone15`, `1990’s`, `A4`, `10km`, `https://example.com/2026/` | The whole stretch is rotated |
 
-- A word is split after a hyphen, dash, or similar character, and where the formatting changes, for example to bold. In `10-20`, `10-` is rotated and `20` is tate-chu-yoko. In `2026-12-26`, only the last `26` is tate-chu-yoko.
-- Digits next to a non-ASCII character, such as `°`, `£`, `×`, or `é`, are still combined. In `25°C`, `25` is tate-chu-yoko, and `°` and `C` are rotated.
+- The only letters allowed are one capital after a single digit, and `C` or `F` after `°`. `15G`, `3.5G`, and `5kg` are rotated as a whole.
+- Upright digits and signs advance by one em. `,` and `.` advance by half an em and sit at the upper right, like Japanese punctuation.
+- A stretch covers halfwidth characters and signs such as `£`, `€`, `°`, `×`, `–`, `−`, and `’`. Numbers with `²`, `½`, or `§` are rotated as a whole.
+- Other signs, such as `≥`, `√`, and `→`, end the stretch. In `≥100`, only the `≥` is rotated and `100` stands upright.
+- Where the formatting changes, for example to bold, each side is judged on its own. If only the `10` in `10%` is bold, the `%` is rotated.
+
+The line breaking code splits words after hyphens.
+Splitting `COVID-19` would leave the `19` upright. In vertical text, a stretch with letters is therefore not split after a hyphen if one of the parts would be only a number. Numbers such as `2026-12-26` can still be broken after their hyphens.
+When a word is too long for a line and has to be split elsewhere, a break that would leave a number on its own is used only if no other break fits. A number that is split takes no hyphen at the end of the line, because the hyphen would look like a range.
 
 Two halfwidth exclamation or question marks on their own, such as `!?` and `!!`, are set in a one-em cell in the same way.
 
 If the book asks for tate-chu-yoko with the CSS `text-combine-upright: all`, that is followed.
 
-- It applies to words of up to four characters made only of halfwidth letters, digits, and symbols, such as `100` and `A4`. Longer words would become too small, so they are rotated.
+- It applies to words of up to four characters made only of halfwidth letters, digits, and symbols, such as `100` and `A4`. Longer words would become too small, so the request is ignored and the ordinary rules apply.
 - Text wider than 1.25 em is scaled down as a whole to 1.25 em. It is not reduced to 1 em because three digits would be hard to read. The excess extends into the space between lines.
 - The older names `text-combine` and `text-combine-horizontal`, and names with `-webkit-` or `-epub-`, are treated the same. The old value `horizontal` means `all`.
-- `none` only cancels the CSS request. One or two digits are still combined automatically. `digits` is ignored.
+- `none` only cancels the CSS request. Halfwidth digits are still combined or set upright automatically. `digits` is ignored.
 
 A combined word is never split between lines. Dictionary lookup and text selection use the original characters.
 
@@ -460,7 +489,7 @@ Latin text keeps its ordinary baseline, so upright and rotated text stay roughly
 In horizontal glyphs, `、。，．` sit at the lower left of the em box. In vertical text they move to the upper right.
 Instead of a fixed offset, the left and right margins of the ink are exchanged, and so are the top and bottom margins.
 
-- Offset to the right: `advance - (2 × left margin + ink width)`
+- Offset to the right: `advance - (2 × left margin + ink width)`. For the halfwidth `,` and `.` in numbers, `advance` is replaced by `(advance + em) / 2`, which places them beside the right edge of the digits
 - Offset upward: the distance that mirrors the ink about the horizontal center line of the em box
 
 In typefaces that already center these marks, such as those for Traditional Chinese, the offsets are close to zero and the marks stay centered.
@@ -556,7 +585,7 @@ To limit memory use, up to 64 images can wait for their page. Any more become se
 
 Tables are rotated as a whole. Rows run from right to left, and the cells of a row from top to bottom.
 A horizontal rule (`<hr>`) becomes a vertical line.
-Numbers in ordered lists, such as `1.`, are rotated because they include a halfwidth period.
+In ordered lists, the number in a marker such as `1.` is upright (tate-chu-yoko up to two digits), and the period sits at its lower right.
 
 ## Controls
 
@@ -610,7 +639,8 @@ The table compares this fork with commit `e38baecc` of that project.
 | --- | --- | --- |
 | Three-way setting, progress bar growing from right to left | Yes | Same behavior |
 | Automatic detection | OPF direction and language code | Same conditions. Also accepts codes such as `ja-JP` |
-| Tate-chu-yoko for one or two digits | Yes | Mostly the same. Also supports pairs such as `!?` and the CSS property. In crosspoint-jp, `10-20` and `25°C` are rotated as a whole |
+| Tate-chu-yoko for one or two digits | Yes | Mostly the same. Also supports pairs such as `5G`, `°C`, and `!?`, and the CSS property |
+| Numbers of three or more digits, and numbers with signs such as `10-20` and `25°C` | Rotated as a whole | Upright |
 | Small kana offset | 11% right, 10% up | Same values |
 | No extra indent after an ideographic space | Yes | Same behavior |
 | Layout | Separate column layout for vertical text | Rotated horizontal layout |
@@ -628,8 +658,9 @@ The table compares this fork with commit `e38baecc` of that project.
 ## Known limitations
 
 - `ー` and `〜` are rotated ordinary glyphs. In serif (Mincho) and some other typefaces, the shape of the stroke can differ from the vertical glyph.
-- Three or more halfwidth digits, and the numbers of ordered lists, are drawn sideways, except numbers of up to four digits that the book marks as tate-chu-yoko.
-- Halfwidth katakana, `×`, `÷`, `±`, arrows, and some emoji are also drawn sideways. `→` appears to point down.
+- Numbers with units in Latin letters, such as `10km` and `5kg`, are drawn sideways unless the book marks them as tate-chu-yoko.
+- Long numbers take up a lot of space because their digits are stacked. Where space is short, as in tables with many columns, a number is divided without a hyphen. A part of two digits becomes tate-chu-yoko, so `2026` can look like `20` and `26`.
+- Halfwidth katakana, arrows, `×`, `÷`, and `±` that are not next to digits, and some emoji are also drawn sideways. `→` appears to point down.
 - Scripts that need glyph shaping, such as Arabic and Indic scripts, are drawn sideways.
 - Warichu (inline notes in two lines) is not supported.
 - Emphasis marks, `overline`, tate-chu-yoko from CSS, and images in a line work only in vertical text. In horizontal text, as in the official CrossPoint, the first three are ignored and images are placed as separate paragraphs.
@@ -651,7 +682,7 @@ If your software already has a horizontal layout engine, this order lets you che
 
 Test books should include the following.
 
-- Sentences that mix `8月26日`, `2026年`, `5G`, and `!?`
+- Sentences that mix `8月26日`, `2026年`, `10-20`, `25°C`, `5G`, `COVID-19`, and `!?`
 - Emphasis marks on text with punctuation and furigana, and side lines that continue on the next line
 - Gaiji images at the start of a paragraph, at the end of a line, and around a page break
 - `「ー」`, `……`, consecutive brackets, and punctuation at the start and end of lines
@@ -677,6 +708,7 @@ Also test partial screen drawing and other screen orientations. If the clip rect
 | `CssParser.cpp`, `CssStyle.h` | Reading emphasis marks, overline, and tate-chu-yoko |
 | `addEmphasizedWord()`, `addInlineImage()`, `placeInlineImages()` in `ChapterHtmlSlimParser` | Placing emphasis marks and images in a line |
 | `ParsedText::combinedForm()` | Tate-chu-yoko from CSS |
+| `ParsedText::setVertical()`, `keepDigitsInWords()` | Keeping numbers from being split off words with letters |
 | `ClipSelectionActivity`, `EpubReaderUtils::linkAtPoint()` | Text selection and link taps |
 | `EpubReaderActivity::loop()`, `BaseTheme::drawStatusBar()` | Direction of touch page turning and the progress bar |
 | `ReaderUtils::detectPageTurn()` | Direction of the page-turn buttons |

@@ -987,8 +987,9 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     EpdGlyph scratch;
     if (run.type == verticalText::RunType::TateChuYoko) {
       int width = 0;
-      for (const char c : runText) {
-        const EpdGlyph* glyph = font.getGlyphMetrics(static_cast<uint32_t>(c), scratch, style);
+      const auto* cursor = reinterpret_cast<const uint8_t*>(runText.c_str());
+      while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
+        const EpdGlyph* glyph = font.getGlyphMetrics(cp, scratch, style);
         width += glyph ? fp4::toPixel(scaledGlyph::advanceFP(glyph->advanceX, isSupSub, false, false)) : 0;
       }
       width = std::max(1, width);
@@ -996,8 +997,8 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
       const int drawn = std::min(width, verticalText::maxCombinedWidth(em));
       const int runBaseline = x + uprightBaseline - verticalText::emMiddle(em) * (width - drawn) / width;
       int advanced = 0;
-      for (const char c : runText) {
-        const auto cp = static_cast<uint32_t>(c);
+      cursor = reinterpret_cast<const uint8_t*>(runText.c_str());
+      while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
         const int penY = centerY + drawn / 2 - 1 - advanced * drawn / width;
         if (drawn == width) {
           drawUpright(cp, runBaseline, penY);
@@ -1017,9 +1018,12 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
     const int advance = fp4::toPixel(scaledGlyph::advanceFP(glyph->advanceX, isSupSub, false, false));
     int right = 0;
     int up = 0;
-    if (verticalText::isCornerPunctuation(run.firstCp)) {
-      // Mirror the ink's margins, so a mark that the font already centers stays put.
-      right = advance - (2 * glyph->left + glyph->width) * scaleNum / scaleDen;
+    const int cell = run.cell(em);
+    const bool isSeparator = verticalText::isSeparator(run.firstCp);
+    if (isSeparator || verticalText::isCornerPunctuation(run.firstCp)) {
+      // Mirror the ink's margins, so a mark that the font already centers stays put. A half-width
+      // mark uses the margins of a full em box, to stay beside the right edge of the digits.
+      right = (advance + (isSeparator ? em : advance)) / 2 - (2 * glyph->left + glyph->width) * scaleNum / scaleDen;
       // Down the screen, the em box runs from uprightBaseline - em to uprightBaseline.
       up = 2 * uprightBaseline - em - (2 * glyph->top - glyph->height) * scaleNum / scaleDen;
     } else if (verticalText::isSmallKana(run.firstCp)) {
@@ -1027,7 +1031,7 @@ void GfxRenderer::drawVerticalText(const int fontId, const int resolvedFontId, i
       up = (em * verticalText::SMALL_KANA_UP_PERCENT + 50) / 100;
     }
     drawUpright(run.firstCp, x + uprightBaseline - up, centerY + advance / 2 - 1 - right);
-    x += run.takesOneEm() ? em : advance;
+    x += cell > 0 ? cell : advance;
   }
 }
 
@@ -2537,15 +2541,23 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const LaidOutText& text, cons
 int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, const bool shapedText,
                                    const EpdFontFamily::Style style, const int8_t tracking,
                                    const TextMeasureMode mode) const {
-  if (verticalMode_ != VerticalMode::Off && *text == verticalText::COMBINE_MARK)
-    return verticalEm(resolvedFontId, style);
-  int width = measureRun(resolvedFontId, text, shapedText, style, tracking, mode);
-  if (verticalMode_ == VerticalMode::Off || shapedText) return width;
+  if (verticalMode_ == VerticalMode::Off || shapedText) {
+    return measureRun(resolvedFontId, text, shapedText, style, tracking, mode);
+  }
+  // Adds up the runs as drawVerticalText() does: there is no kerning between them.
+  const int em = verticalEm(resolvedFontId, style);
+  int width = 0;
+  uint32_t prevCp = 0;
   for (verticalText::Run run; verticalText::nextRun(text, run);) {
-    if (!run.takesOneEm()) continue;
-    const std::string runText(run.text, run.length);
-    width +=
-        verticalEm(resolvedFontId, style) - measureRun(resolvedFontId, runText.c_str(), false, style, tracking, mode);
+    width += trackingBetween(prevCp, run.firstCp, tracking);
+    prevCp = run.lastCp;
+    if (const int cell = run.cell(em); cell > 0) {
+      width += cell;
+    } else if (*text == '\0') {
+      width += measureRun(resolvedFontId, run.text, false, style, tracking, mode);
+    } else {
+      width += measureRun(resolvedFontId, std::string(run.text, run.length).c_str(), false, style, tracking, mode);
+    }
   }
   return width;
 }

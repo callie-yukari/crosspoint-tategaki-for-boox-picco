@@ -108,6 +108,7 @@ class ParsedText {
   bool hasRtlWord;
   bool hasComplexWord = false;
   bool droppedWords = false;
+  bool vertical = false;
   int linesAfterCurrent = -1;
   bool firstLineConsumed = false;
   // Separate from firstLineConsumed: a <br> line suppresses the indent but still starts a
@@ -185,6 +186,8 @@ class ParsedText {
   void setFirstLineSmallCaps(const bool on) { firstLineSmallCaps = on; }
   void resetFirstLineIndent() { firstLineConsumed = paragraphStartEmitted = false; }
   void setBlockStyle(const BlockStyle& blockStyle) { this->blockStyle = blockStyle; }
+  // Vertical text: digits turn with the word they are in, so "COVID-19" stays one word.
+  void setVertical(const bool on) { vertical = on; }
   void setHyphenationEnabled(const bool enabled) { hyphenationEnabled = enabled; }
   bool isHyphenationEnabled() const { return hyphenationEnabled; }
   BlockStyle& getBlockStyle() { return blockStyle; }

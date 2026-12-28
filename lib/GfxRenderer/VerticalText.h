@@ -2,6 +2,8 @@
 
 #include <Utf8.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 // Vertical Japanese text (tategaki): character classes and run splitting.
@@ -121,12 +123,111 @@ constexpr int maxCombinedWidth(const int em) { return em * 5 / 4; }
 
 enum class RunType : uint8_t {
   Rotated,     // drawn along the line
-  Upright,     // one fullwidth character
+  Upright,     // one character
   TateChuYoko  // characters set side by side in one em
 };
 
 // Leads the display form of a word that CSS sets as tate-chu-yoko. XML text cannot contain it.
 constexpr char COMBINE_MARK = '\x01';
+
+constexpr bool isDigit(const uint32_t cp) { return cp >= '0' && cp <= '9'; }
+constexpr bool isLatinCapital(const uint32_t cp) { return cp >= 'A' && cp <= 'Z'; }
+constexpr bool isLatinLetter(const uint32_t cp) { return isLatinCapital(cp & ~0x20u); }
+constexpr bool isMark(const uint32_t cp) { return cp == '!' || cp == '?'; }
+constexpr bool isSeparator(const uint32_t cp) { return cp == ',' || cp == '.'; }
+
+// Signs that stand upright beside digits. Other ASCII punctuation, such as - : ( ), turns with the line.
+constexpr bool isUprightSign(const uint32_t cp) {
+  switch (cp) {
+    case '#':
+    case '$':
+    case '%':
+    case '&':
+    case '*':
+    case '+':
+    case '/':
+    case '@':
+    case 0x00A2:  // ¢
+    case 0x00A3:  // £
+    case 0x00A5:  // ¥
+    case 0x00B0:  // °
+    case 0x00B1:  // ±
+    case 0x00D7:  // ×
+    case 0x00F7:  // ÷
+    case 0x2030:  // ‰
+    case 0x2032:  // ′
+    case 0x2033:  // ″
+      return true;
+    default:
+      return isMark(cp) || isSeparator(cp) || (cp >= 0x20A0 && cp <= 0x20CF);  // currency
+  }
+}
+
+// Dashes and the apostrophe, as in "10–20" and "1990’s". They turn with the line.
+constexpr bool isRotatedSign(const uint32_t cp) {
+  return (cp >= 0x2010 && cp <= 0x2013) || cp == 0x2019 || cp == 0x2212;
+}
+
+// Half-width text: Latin and the other non-CJK scripts, with the signs that numbers and words use.
+constexpr bool isNarrow(const uint32_t cp) { return cp < 0x2000 || isRotatedSign(cp) || isUprightSign(cp); }
+
+// True when half-width text is digits and signs, not a word, URL or model number. The only letters
+// allowed are the one in "5G" and the scale in "25°C".
+inline bool isNumber(const unsigned char* p, const unsigned char* const end) {
+  bool hasDigit = false;
+  uint32_t beforePrevious = 0;
+  uint32_t previous = 0;
+  while (p < end) {
+    const uint32_t cp = utf8NextCodepoint(&p);
+    if (isLatinLetter(previous) && (isDigit(cp) || isLatinLetter(cp))) return false;
+    if (isLatinLetter(cp)) {
+      const bool degrees = previous == 0x00B0 && (cp == 'C' || cp == 'F');
+      const bool afterOneDigit =
+          isLatinCapital(cp) && isDigit(previous) && !isDigit(beforePrevious) && !isSeparator(beforePrevious);
+      if (!degrees && !afterOneDigit) return false;
+    } else if (cp >= 0x80 && !isUprightSign(cp) && !isRotatedSign(cp)) {
+      return false;
+    }
+    hasDigit = hasDigit || isDigit(cp);
+    beforePrevious = previous;
+    previous = cp;
+  }
+  return hasDigit;
+}
+
+struct Stretch {
+  const unsigned char* begin;
+  const unsigned char* end;
+};
+
+// The half-width text on both sides of byte `at`. Empty when either side has none.
+inline Stretch narrowStretchAround(const char* text, const size_t at) {
+  const auto* const start = reinterpret_cast<const unsigned char*>(text);
+  const auto* const middle = start + at;
+  Stretch stretch{start, middle};
+  for (const auto* p = middle; *p && isNarrow(utf8NextCodepoint(&p));) stretch.end = p;
+  if (stretch.end == middle) return {middle, middle};
+  for (const auto* p = start; p < middle;) {
+    if (!isNarrow(utf8NextCodepoint(&p))) stretch.begin = p;
+  }
+  return stretch.begin == middle ? Stretch{middle, middle} : stretch;
+}
+
+// True when byte `at` is inside a number.
+inline bool splitsNumber(const char* text, const size_t at) {
+  const Stretch stretch = narrowStretchAround(text, at);
+  return isNumber(stretch.begin, stretch.end);
+}
+
+// True when splitting `text` at byte `at`, into pieces that start at `from` and end at `to`, would
+// leave digits that look like a number of their own, as in "COVID-" + "19".
+inline bool splitsNumberFromWord(const char* text, const size_t from, const size_t at, const size_t to) {
+  const auto* const start = reinterpret_cast<const unsigned char*>(text);
+  const Stretch stretch = narrowStretchAround(text, at);
+  if (stretch.begin == stretch.end || isNumber(stretch.begin, stretch.end)) return false;
+  return isNumber(std::max(stretch.begin, start + from), start + at) ||
+         isNumber(start + at, std::min(stretch.end, start + to));
+}
 
 struct Run {
   const char* text;
@@ -134,45 +235,87 @@ struct Run {
   RunType type;
   uint32_t firstCp;
   uint32_t lastCp;
+  // Kept by nextRun() between calls: the ends of the current number, and of its part set one
+  // character at a time.
+  const unsigned char* numberEnd = nullptr;
+  const unsigned char* singlesEnd = nullptr;
 
-  // Characters side by side and symbols take one em, whatever the font's own width.
-  bool takesOneEm() const { return type == RunType::TateChuYoko || isUprightSymbol(firstCp); }
+  // Length along the line, or 0 for the font's own advance. Characters side by side and symbols
+  // take one em, whatever the font's own width.
+  int cell(const int em) const {
+    if (type == RunType::Rotated) return 0;
+    if (type == RunType::Upright && isSeparator(firstCp)) return em / 2;
+    return type == RunType::TateChuYoko || isUprightSymbol(firstCp) || isNarrow(firstCp) ? em : 0;
+  }
 };
 
-// Reads the run starting at `text` and advances past it. Returns false at the end.
+// Reads one piece of a number. `p` is just past its first character, run.firstCp.
+inline void nextNumberRun(const unsigned char*& p, Run& run) {
+  const uint32_t cp = run.firstCp;
+  const auto* const start = reinterpret_cast<const unsigned char*>(run.text);
+  const auto* const end = run.numberEnd;
+  run.type = isDigit(cp) || isUprightSign(cp) ? RunType::Upright : RunType::Rotated;
+  if (start < run.singlesEnd) return;
+  const auto* pairEnd = p;
+  if (isDigit(cp)) {
+    // "2026" and "10,000" are set one character at a time, "26" and "5G" side by side.
+    while (pairEnd < end &&
+           (isDigit(*pairEnd) || (isSeparator(*pairEnd) && pairEnd + 1 < end && isDigit(pairEnd[1])))) {
+      ++pairEnd;
+    }
+    if (pairEnd == p && p < end && isLatinCapital(*p)) ++pairEnd;
+    // A separator makes at least three characters.
+    if (pairEnd - start > 2) run.singlesEnd = pairEnd;
+  } else if (isMark(cp)) {
+    while (pairEnd < end && isMark(*pairEnd)) ++pairEnd;
+    if (pairEnd - start > 2) run.singlesEnd = pairEnd;
+  } else if (cp == 0x00B0 && p < end && isLatinLetter(*p)) {
+    ++pairEnd;
+  }
+  if (start < run.singlesEnd || (pairEnd == p && !isDigit(cp))) return;
+  run.type = RunType::TateChuYoko;
+  if (pairEnd > p) run.lastCp = pairEnd[-1];
+  p = pairEnd;
+}
+
+// Reads the run starting at `text` and advances past it. Returns false at the end. Use a new Run
+// for each string.
 inline bool nextRun(const char*& text, Run& run) {
   const auto* p = reinterpret_cast<const unsigned char*>(text);
   if (*p == 0) return false;
-  const auto isDigit = [](const unsigned char c) { return c >= '0' && c <= '9'; };
-  const auto isMark = [](const unsigned char c) { return c == '!' || c == '?'; };
   const bool combined = *text == COMBINE_MARK;
   if (combined) ++p;
+  const auto* const start = p;
   run.text = reinterpret_cast<const char*>(p);
   run.firstCp = run.lastCp = utf8NextCodepoint(&p);
   if (combined) {
     run.type = RunType::TateChuYoko;
     while (*p) run.lastCp = utf8NextCodepoint(&p);
+  } else if (start < run.numberEnd) {
+    nextNumberRun(p, run);
   } else if (isUpright(run.firstCp)) {
     run.type = RunType::Upright;
   } else {
-    // ASCII digits beside other Latin text belong to it, so the whole stretch decides.
-    size_t digits = isDigit(static_cast<unsigned char>(*text)) ? 1 : 0;
-    size_t marks = isMark(static_cast<unsigned char>(*text)) ? 1 : 0;
-    size_t count = 1;
-    const bool ascii = run.firstCp < 0x80;
+    // Digits beside other half-width text belong to it, so the whole stretch decides.
+    const bool narrow = isNarrow(run.firstCp);
+    const auto* const second = p;
+    bool onlyMarks = isMark(run.firstCp);
     while (*p) {
       const auto* next = p;
       const uint32_t cp = utf8NextCodepoint(&next);
       // A combining mark belongs to the letter before it.
-      if (isUpright(cp) || ((cp < 0x80) != ascii && !utf8IsCombiningMark(cp))) break;
-      if (isDigit(*p)) ++digits;
-      if (isMark(*p)) ++marks;
-      ++count;
+      if (isUpright(cp) || (isNarrow(cp) != narrow && !utf8IsCombiningMark(cp))) break;
+      onlyMarks = onlyMarks && isMark(cp);
       run.lastCp = cp;
       p = next;
     }
-    const bool sideBySide = (digits == count && count <= 2) || (marks == count && count == 2);
-    run.type = sideBySide ? RunType::TateChuYoko : RunType::Rotated;
+    run.type = onlyMarks && p - start == 2 ? RunType::TateChuYoko : RunType::Rotated;
+    if (narrow && isNumber(start, p)) {
+      run.numberEnd = p;
+      run.lastCp = run.firstCp;
+      p = second;
+      nextNumberRun(p, run);
+    }
   }
   text = reinterpret_cast<const char*>(p);
   run.length = static_cast<uint16_t>(text - run.text);
