@@ -8,7 +8,7 @@ CrossPoint やほかの電子書籍リーダーに、縦書きを独自に実装
 
 この文書の内容は、CrossPoint 公式 v2.1.0 から派生したこのフォークのコードに基づいています。
 表示はパソコン上で描画処理を実行して確認しました。
-BOOX Picco の実機では全体の表示とフリガナを確認しています。ほかの端末では動作を確認していません。
+BOOX Picco の実機では、全体の表示、フリガナ、圏点、傍線、CSS による縦中横、行の中の外字画像を確認しています。ほかの端末では動作を確認していません。
 
 ## 基本方針: 横書きの組版結果を90度回転する
 
@@ -25,7 +25,7 @@ BOOX Picco の実機では全体の表示とフリガナを確認しています
 この方式では、行分割、フリガナ、行揃え、表、罫線、改ページに横書きの処理をそのまま使えます。
 括弧、ダッシュ、英文は、回転するだけで縦書きの向きになります。
 縦書き用に必要なのは、文字の分類、正立文字の描画、座標の変換にほぼ限られます。
-テストと文書を除く変更量は、追加が約730行、削除が約80行です。この中には、文字の選択、設定画面、ページ送りの変更も含まれます。
+テストと文書を除く変更量は、追加が約1,090行、削除が約100行です。この中には、文字の選択、設定画面、ページ送りの変更も含まれます。
 
 ### 座標の変換
 
@@ -75,8 +75,8 @@ CSS の `writing-mode` は参照しません。OPF だけで判定すれば、�
 | --- | --- |
 | 正立 | 漢字、仮名、ハングル、全角英数字、`、。，．・！？；` など、「行とともに回転」にない全角文字 |
 | 正立し、送り幅を1文字分に固定 | `※`、`①`、`Ⅲ`、`№`、`℃`、`‼`、`⁉`、`■`、`★`、`♪` など、全角幅で使われる記号 |
-| 縦中横 | 前後に英文字や半角記号が付かない、1～2桁の半角数字 |
-| 行とともに回転 | 英文、3桁以上の半角数字、括弧類、`ー`、`—`、`―`、`…`、`‥`、`〜`、`～`、`：`、`＝`、`＜`、`＞`、`－`、引用符など、上のどれにも当てはまらない文字 |
+| 縦中横 | 前後に英文字やほかの半角記号が付かない、1～2桁の半角数字と、`!?`、`!!`、`??`、`?!`。CSS で縦中横を指定した、4文字までの半角文字 |
+| 行とともに回転 | 英文、縦中横の指定がない3桁以上の半角数字、括弧類、`ー`、`—`、`―`、`…`、`‥`、`〜`、`～`、`：`、`＝`、`＜`、`＞`、`－`、引用符など、上のどれにも当てはまらない文字 |
 
 記号の送り幅を固定するのは、書体によって字幅が異なり、行の中で間隔がばらつくためです。
 正確な文字の範囲は `VerticalText.h` の `isFullWidth()`、`rotatesWithLine()`、`isUprightSymbol()` にあります。
@@ -87,7 +87,16 @@ CSS の `writing-mode` は参照しません。OPF だけで判定すれば、�
 `8月26日` の `8` と `26` は、それぞれ1文字分の枠に横に並べ、中央にそろえます。
 `2026年` の `2026`、`5G`、`10%`、`12:30` は、連なり全体を回転させます。
 数字だけを抜き出すと、`5G` の `5` が正立して `G` が倒れるためです。
-CSS の `text-combine-upright` は参照しません。
+`!?` や `!!` のように、半角の感嘆符と疑問符が2つだけ続く場合も、同じように1文字分の枠に並べます。
+
+本が CSS の `text-combine-upright: all` で縦中横を指定している場合は、その指定に従います。
+
+- 対象は、半角の英数字と記号だけからなる4文字以内の語です。`100` や `A4` も横に並びます。5文字以上の語は、文字が小さくなりすぎるため回転させます。
+- 幅が1文字分の1.25倍を超える場合は、1.25倍に収まるまで全体を縮小します。1文字分に収めないのは、3桁の数字が読みにくくなるためです。はみ出した部分は、行間に入ります。
+- 旧名の `text-combine` と `text-combine-horizontal`、`-webkit-` や `-epub-` の付いた名前も、同じ指定として扱います。旧名で使われる値 `horizontal` は `all` と同じです。
+- `none` は CSS による指定だけを取り消します。1～2桁の数字の自動の縦中横はそのまま適用します。`digits` は無視します。
+
+縦中横を指定した語は、途中で行を分けません。辞書の検索や文字の選択では、元の文字列として扱います。
 
 ### 正立文字の位置
 
@@ -138,9 +147,24 @@ CSS の `text-combine-upright` は参照しません。
 フリガナの文字にも、正立、小書き仮名の移動、`ー` の回転を適用します。
 フリガナがある行だけ行の幅が広がるため、行の間隔が一定にならない場合があります。
 
+### 圏点（傍点）
+
+CSS の `text-emphasis` と `text-emphasis-style` で指定された圏点を、対象の文字の右側に付けます。
+圏点の付く文字を1文字ずつ分け、圏点をその文字のフリガナとして組むため、専用の描画処理はありません。
+
+- 使用できる形は、ゴマ、小さい丸、丸、二重丸、三角（それぞれ黒と白）と、引用符で囲んだ文字の先頭の1文字です。`filled` または `open` だけを指定した場合はゴマにします。
+- `open dot` は `open circle` と同じ `○` で表示します。引用符の中が `"\25CF"` のようなエスケープや、U+FFFF より後の文字の場合は、ゴマにします。
+- 句読点、括弧、空白、半角文字と、`※` や `★` などの記号には付けません。`％` や `〒` などの全角記号には付けます。
+- フリガナのある文字では、フリガナを優先し、圏点を付けません。
+- `text-emphasis-position` と色の指定は無視します。`-webkit-` や `-epub-` の付いた名前にも対応します。
+
+圏点のある行は、フリガナのある行と同じように幅が広がります。
+圏点の文字がフォントに含まれていない場合は、代わりの記号が表示されます。
+
 ### 傍線と取り消し線
 
 横書きの下線を回転すると行の左側に付くため、縦書きでは枠の右端のすぐ外側に移します。
+縦書きの本では、右側の傍線を `text-decoration: overline` で指定することがあります。これも同じ位置に引きます。下線と上線を同時に指定しても、線は1本です。
 取り消し線は枠の中央に引きます。
 
 ## CSS、画像、表
@@ -165,6 +189,18 @@ CSS の `margin-top` や `border-left` は画面上の辺を指します。
 
 画像は正立させます。
 組版時には画像の幅と高さ、CSS の `width` と `height` を入れ替えて必要な領域を求め、描画時だけ座標の回転を解除します。
+
+フォントにない漢字を小さな画像で表す「外字」は、段落を分けずに行の中へ置きます。
+対象は、行の幅方向が1.5文字分以内、行の進む方向が4文字分以内の画像です。これより大きい画像は、独立した段落として配置します。
+大きさは、CSS の `width` と `height`、画像の画素数の順に判断します。HTML の `width` 属性と `height` 属性は参照しません。CSS で大きさを指定していない高解像度の外字は、独立した段落になります。
+行の幅方向が1文字分を超える画像は、縦横比を保って1文字分まで縮小します。
+
+行の中に置く画像は、次の手順で配置します。
+
+1. 画像の長さに合わせて、1～4個の全角スペースを、途中で分割できない1つの語として本文に入れます。行分割と行揃えには、この語の幅が使われます。
+2. ページの内容が決まった時点で、その語の位置を調べ、枠の中央に画像を重ねます。
+
+メモリーの使用量を抑えるため、ページが決まるのを待つ画像は64個までとし、超えた分は独立した段落にします。
 
 ### 表とリスト
 
@@ -199,6 +235,7 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | `book.bin` | `pageProgressionRtl`（`bool`、メタデータの文字列の後） | `Auto` の判定 |
 | `section.bin` のヘッダー | `writingMode`（`u8`） | 設定が変わったときの再組版 |
 | `section.bin` の各ページの先頭 | `verticalWidth`（`u16`、0 は横書き） | ページの向きと回転の基準 |
+| `css_rules.cache` の各スタイル（`textTransform` の後） | `textCombine`（`u8`、0 は `none`、1 は `all`、2 は指定なし）、`emphasisMark`（`u16`、0 は指定なし、1 は `none`、ほかは圏点の文字） | 縦中横と圏点の指定 |
 
 ページ自体に向きを記録しているため、描画時に設定や本の情報を参照する必要はありません。
 版番号は CrossPoint 公式と重ならないように離れた値から始めています。
@@ -214,7 +251,7 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | --- | --- | --- |
 | 設定の3択、右から左へ伸びる進捗バー | あり | 同じ仕様 |
 | 自動判定 | OPF の方向と言語コード | 同じ条件。`ja-JP` のような言語コードにも対応 |
-| 1～2桁の数字の縦中横 | あり | 同じ仕様 |
+| 1～2桁の数字の縦中横 | あり | 同じ仕様。`!?` などの2文字と CSS の指定にも対応 |
 | 小書き仮名の移動 | 右11%、上10% | 同じ値 |
 | 全角スペースによる字下げの調整 | あり | 同じ仕様 |
 | 組版 | 縦書き専用の列の組版 | 横書きの組版を回転 |
@@ -232,11 +269,12 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 ## 既知の制限
 
 - `ー` や `〜` は通常の字形を回転するため、明朝体などでは、縦書き用字形とは線の形が異なる場合があります。
-- 半角の `!?`、3桁以上の半角数字、番号付きリストの番号は横に倒して表示します。
+- 3桁以上の半角数字と、番号付きリストの番号は、横に倒して表示します。ただし、縦中横の指定がある4桁までの数字は、横に並べて表示します。
 - 半角片仮名、`×`、`÷`、`±`、矢印、一部の絵文字も横に倒して表示します。`→` は下向きに見えます。
 - アラビア文字やインド系文字など、字形の合成が必要な文字は、横に倒して表示します。
-- 圏点（`text-emphasis`）と割注には対応していません。圏点の付いた文字は圏点なしで表示します。
-- CSS の `writing-mode`、`text-orientation`、`text-combine-upright` は参照しません。
+- 割注には対応していません。
+- 圏点、傍線の `overline`、CSS による縦中横、行の中の外字画像は、縦書きだけで使えます。横書きでは、CrossPoint 公式と同じように、圏点、上線、縦中横の指定を無視し、画像を独立した段落として配置します。
+- CSS の `writing-mode` と `text-orientation` は参照しません。
 - 約物のぶら下げ、連続する約物の詰め、和文と英文の間の空きの調整は行いません。
 - 縦書きではドロップキャップと Focus Reading を使いません。
 - `Writing Mode` は、本を開いた画面の文字設定パネルからは変更できません。
@@ -254,7 +292,9 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 
 確認には、次の内容を含む本が役立ちます。
 
-- `8月26日`、`2026年`、`5G` が混在する文
+- `8月26日`、`2026年`、`5G`、`!?` が混在する文
+- 句読点やフリガナを含む圏点、行をまたぐ傍線
+- 段落の先頭、行末、改ページの前後にある外字画像
 - `「ー」`、`……`、連続する括弧、行頭と行末の句読点
 - 親文字より長いフリガナ、行の先頭と末尾のフリガナ
 - 上下左右の余白がすべて異なる段落、枠線付きの段落
@@ -275,6 +315,9 @@ CrossPoint は組版の結果をファイルに保存して再利用します。
 | `Section.cpp` | 縦書きの判定結果をパーサーへ渡す処理、保存形式の版番号 |
 | `CjkBreaks.cpp`、`ParsedText::resolveFirstLineIndent()` | 禁則文字の追加、字下げの調整 |
 | `TextBlock::render()` | 傍線と取り消し線の位置 |
+| `CssParser.cpp`、`CssStyle.h` | 圏点、上線、縦中横の指定の読み取り |
+| `ChapterHtmlSlimParser` の `addEmphasizedWord()`、`addInlineImage()`、`placeInlineImages()` | 圏点と行の中の画像の配置 |
+| `ParsedText::combinedForm()` | CSS による縦中横 |
 | `ClipSelectionActivity`、`EpubReaderUtils::linkAtPoint()` | 文字の選択とリンクのタップ |
 | `EpubReaderActivity::loop()`、`BaseTheme::drawStatusBar()` | タッチによるページ送りと進捗バーの向き |
 | `ReaderUtils::detectPageTurn()` | ページ送りボタンの向き |
@@ -292,7 +335,7 @@ Usage and flashing instructions are in [vertical-writing.md](vertical-writing.md
 
 The content follows the code of this fork, which is based on the official CrossPoint v2.1.0.
 The output was checked by running the rendering code on a computer.
-On a real BOOX Picco, the overall appearance and furigana have been checked. No other device has been tested.
+On a real BOOX Picco, the overall appearance, furigana, emphasis marks, side lines, tate-chu-yoko from CSS, and images in a line have been checked. No other device has been tested.
 
 ## Approach: turn the horizontal layout by 90 degrees
 
@@ -309,7 +352,7 @@ There is no separate layout engine for vertical text. A page is made in three st
 With this approach, the horizontal code for line breaking, furigana, alignment, tables, rules, and page breaks is used as is.
 Brackets, dashes, and Latin text get their vertical orientation from the rotation alone.
 What remains is mostly character classification, drawing upright characters, and converting coordinates.
-Excluding tests and documents, the change adds about 730 lines and removes about 80. This includes text selection, settings, and page turning.
+Excluding tests and documents, the change adds about 1,090 lines and removes about 100. This includes text selection, settings, and page turning.
 
 ### Coordinate conversion
 
@@ -359,8 +402,8 @@ Text is split into runs of characters that share an orientation, and drawn run b
 | --- | --- |
 | Upright | Kanji, kana, Hangul, fullwidth letters and digits, and fullwidth characters not listed under "Rotated with the line", such as `、。，．・！？；` |
 | Upright, with the advance fixed to one em | Symbols used at full width, such as `※`, `①`, `Ⅲ`, `№`, `℃`, `‼`, `⁉`, `■`, `★`, `♪` |
-| Tate-chu-yoko (horizontal in vertical) | One or two halfwidth digits with no Latin letters or halfwidth symbols next to them |
-| Rotated with the line | Latin text, three or more halfwidth digits, brackets, `ー`, `—`, `―`, `…`, `‥`, `〜`, `～`, `：`, `＝`, `＜`, `＞`, `－`, quotation marks, and anything not covered above |
+| Tate-chu-yoko (horizontal in vertical) | One or two halfwidth digits, and `!?`, `!!`, `??`, `?!`, with no Latin letters or other halfwidth symbols next to them. Up to four halfwidth characters that the CSS of the book combines |
+| Rotated with the line | Latin text, three or more halfwidth digits that the CSS does not combine, brackets, `ー`, `—`, `―`, `…`, `‥`, `〜`, `～`, `：`, `＝`, `＜`, `＞`, `－`, quotation marks, and anything not covered above |
 
 The advance of symbols is fixed because their width differs between typefaces, which would make the spacing in a line uneven.
 The exact ranges are in `isFullWidth()`, `rotatesWithLine()`, and `isUprightSymbol()` in `VerticalText.h`.
@@ -371,7 +414,16 @@ The table was made for this fork and centers on characters found in Japanese boo
 In `8月26日`, `8` and `26` are each set horizontally in a one-em cell and centered.
 In `2026年`, `5G`, `10%`, and `12:30`, the whole run of halfwidth characters is rotated.
 If digits were picked out on their own, the `5` in `5G` would stand upright while the `G` lay on its side.
-The CSS `text-combine-upright` property is not read.
+Two halfwidth exclamation or question marks on their own, such as `!?` and `!!`, are set in a one-em cell in the same way.
+
+If the book asks for tate-chu-yoko with the CSS `text-combine-upright: all`, that is followed.
+
+- It applies to words of up to four characters made only of halfwidth letters, digits, and symbols, such as `100` and `A4`. Longer words would become too small, so they are rotated.
+- Text wider than 1.25 em is scaled down as a whole to 1.25 em. It is not reduced to 1 em because three digits would be hard to read. The excess extends into the space between lines.
+- The older names `text-combine` and `text-combine-horizontal`, and names with `-webkit-` or `-epub-`, are treated the same. The old value `horizontal` means `all`.
+- `none` only cancels the CSS request. One or two digits are still combined automatically. `digits` is ignored.
+
+A combined word is never split between lines. Dictionary lookup and text selection use the original characters.
 
 ### Position of upright characters
 
@@ -421,9 +473,24 @@ Alignment with the base text, handling of furigana longer than its base, and kee
 The rules for upright characters, small kana, and rotating `ー` also apply to furigana.
 Only lines with furigana become wider, so the space between lines may not be uniform.
 
+### Emphasis marks
+
+Marks requested with the CSS `text-emphasis` and `text-emphasis-style` are placed on the right of each character.
+Each marked character becomes a word of its own, with the mark as its furigana, so there is no separate drawing code.
+
+- The available shapes are sesame, dot, circle, double circle, and triangle, each filled or open, and the first character of a string in quotation marks. `filled` or `open` on its own selects sesame.
+- `open dot` uses the same `○` as `open circle`. Escapes such as `"\25CF"` and characters above U+FFFF become sesame.
+- Punctuation, brackets, spaces, halfwidth characters, and symbols such as `※` and `★` get no mark. Fullwidth symbols such as `％` and `〒` do.
+- Characters with furigana keep the furigana and get no mark.
+- `text-emphasis-position` and the color are ignored. Names with `-webkit-` or `-epub-` also work.
+
+Lines with emphasis marks become wider, in the same way as lines with furigana.
+If the font does not contain the mark, a replacement symbol is shown.
+
 ### Underline and strikethrough
 
 A rotated underline would end up on the left of the line, so in vertical text it is moved to just outside the right edge of the em box.
+Vertical books may ask for a line on the right with `text-decoration: overline`. It is drawn in the same place. Asking for both still draws one line.
 Strikethrough runs through the middle of the em box.
 
 ## CSS, images, and tables
@@ -448,6 +515,18 @@ The two cases are told apart by whether the book meets the conditions for `Auto`
 
 Images stay upright.
 Layout swaps the width and height of the image, as well as the CSS `width` and `height`, to reserve the right space. The rotation is switched off only while the image is drawn.
+
+Small images that stand for characters missing from fonts (gaiji) are placed in the line without splitting the paragraph.
+This applies to images of up to 1.5 em across the line and 4 em along it. Larger images are placed as separate paragraphs.
+The size is taken from the CSS `width` and `height` first, then from the pixels of the image. The HTML `width` and `height` attributes are not read. A high-resolution gaiji without a CSS size therefore becomes a separate paragraph.
+An image larger than 1 em across the line is scaled down to 1 em, keeping its proportions.
+
+An image in a line is placed as follows.
+
+1. One to four ideographic spaces, depending on the length of the image, are added to the text as one word that cannot be split. Line breaking and alignment use the width of this word.
+2. When the content of the page is settled, the position of the word is looked up and the image is centered over it.
+
+To limit memory use, up to 64 images can wait for their page. Any more become separate paragraphs.
 
 ### Tables and lists
 
@@ -482,6 +561,7 @@ CrossPoint saves layout results to files and reuses them. Vertical writing adds 
 | `book.bin` | `pageProgressionRtl` (`bool`, after the metadata strings) | Decision for `Auto` |
 | `section.bin` header | `writingMode` (`u8`) | New layout when the setting changes |
 | Start of each page in `section.bin` | `verticalWidth` (`u16`, 0 for horizontal) | Direction of the page and origin of the rotation |
+| Each style in `css_rules.cache`, after `textTransform` | `textCombine` (`u8`: 0 `none`, 1 `all`, 2 not declared), `emphasisMark` (`u16`: 0 not declared, 1 `none`, otherwise the mark character) | Tate-chu-yoko and emphasis marks |
 
 Because each page records its own direction, drawing does not need to look at the settings or the book.
 Version numbers start from values far from those of the official CrossPoint so that they do not collide.
@@ -497,7 +577,7 @@ The table compares this fork with commit `e38baecc` of that project.
 | --- | --- | --- |
 | Three-way setting, progress bar growing from right to left | Yes | Same behavior |
 | Automatic detection | OPF direction and language code | Same conditions. Also accepts codes such as `ja-JP` |
-| Tate-chu-yoko for one or two digits | Yes | Same behavior |
+| Tate-chu-yoko for one or two digits | Yes | Same behavior. Also supports pairs such as `!?` and the CSS property |
 | Small kana offset | 11% right, 10% up | Same values |
 | No extra indent after an ideographic space | Yes | Same behavior |
 | Layout | Separate column layout for vertical text | Rotated horizontal layout |
@@ -515,11 +595,12 @@ The table compares this fork with commit `e38baecc` of that project.
 ## Known limitations
 
 - `ー` and `〜` are rotated ordinary glyphs. In serif (Mincho) and some other typefaces, the shape of the stroke can differ from the vertical glyph.
-- Halfwidth `!?`, three or more halfwidth digits, and the numbers of ordered lists are drawn sideways.
+- Three or more halfwidth digits, and the numbers of ordered lists, are drawn sideways, except numbers of up to four digits that the book marks as tate-chu-yoko.
 - Halfwidth katakana, `×`, `÷`, `±`, arrows, and some emoji are also drawn sideways. `→` appears to point down.
 - Scripts that need glyph shaping, such as Arabic and Indic scripts, are drawn sideways.
-- Emphasis marks (`text-emphasis`) and warichu (inline notes in two lines) are not supported. Text with emphasis marks is shown without them.
-- The CSS properties `writing-mode`, `text-orientation`, and `text-combine-upright` are not read.
+- Warichu (inline notes in two lines) is not supported.
+- Emphasis marks, `overline`, tate-chu-yoko from CSS, and images in a line work only in vertical text. In horizontal text, as in the official CrossPoint, the first three are ignored and images are placed as separate paragraphs.
+- The CSS properties `writing-mode` and `text-orientation` are not read.
 - There is no hanging punctuation, no tightening of consecutive punctuation, and no adjustment of the space between Japanese and Latin text.
 - Drop caps and Focus Reading are not used in vertical text.
 - `Writing Mode` cannot be changed from the text settings panel inside an open book.
@@ -537,7 +618,9 @@ If your software already has a horizontal layout engine, this order lets you che
 
 Test books should include the following.
 
-- Sentences that mix `8月26日`, `2026年`, and `5G`
+- Sentences that mix `8月26日`, `2026年`, `5G`, and `!?`
+- Emphasis marks on text with punctuation and furigana, and side lines that continue on the next line
+- Gaiji images at the start of a paragraph, at the end of a line, and around a page break
 - `「ー」`, `……`, consecutive brackets, and punctuation at the start and end of lines
 - Furigana longer than its base text, and furigana at the start and end of a line
 - Paragraphs with four different margins, and paragraphs with a border
@@ -558,6 +641,9 @@ Also test partial screen drawing and other screen orientations. If the clip rect
 | `Section.cpp` | Passing the decision to the parser, version number of the stored layout |
 | `CjkBreaks.cpp`, `ParsedText::resolveFirstLineIndent()` | Additional line breaking characters, indentation |
 | `TextBlock::render()` | Position of underline and strikethrough |
+| `CssParser.cpp`, `CssStyle.h` | Reading emphasis marks, overline, and tate-chu-yoko |
+| `addEmphasizedWord()`, `addInlineImage()`, `placeInlineImages()` in `ChapterHtmlSlimParser` | Placing emphasis marks and images in a line |
+| `ParsedText::combinedForm()` | Tate-chu-yoko from CSS |
 | `ClipSelectionActivity`, `EpubReaderUtils::linkAtPoint()` | Text selection and link taps |
 | `EpubReaderActivity::loop()`, `BaseTheme::drawStatusBar()` | Direction of touch page turning and the progress bar |
 | `ReaderUtils::detectPageTurn()` | Direction of the page-turn buttons |

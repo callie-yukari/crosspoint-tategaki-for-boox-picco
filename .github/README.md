@@ -12,12 +12,12 @@ CrossPoint 公式の v2.1.0 をもとにしています。
 > [!IMPORTANT]
 > **BOOX Picco での動作確認を目的とした、個人のプロジェクトです。**
 > CrossPoint 公式が対応しているほかの端末でも動く可能性はありますが、制作者が動作を確認したのは BOOX Picco だけです。
-> Picco でも、実機で確認したのは全体の表示とフリガナが中心で、すべての機能は確認していません。
+> Picco でも、実機で確認したのは全体の表示、フリガナ、傍点、傍線、縦中横、外字画像が中心で、すべての機能は確認していません。
 > 動作は保証しません。書き込みは自己責任で行ってください。
 
 ## できること
 
-- EPUB の縦書き表示（フリガナ、縦中横、句読点と小書き仮名の位置調整、表、画像を含む）
+- EPUB の縦書き表示（フリガナ、傍点、傍線、縦中横、句読点と小書き仮名の位置調整、表、画像、行の中の外字画像を含む）
 - 右から左へページを進める日本語・中国語の本の自動判定と、縦書き・横書きの手動切り替え
 - 縦書きの向きに合わせたページ送り（タップとスワイプ）、文字の選択、リンクのタップ
 - 縦書きの本だけ、ページ送りボタンの前後を入れ替える設定（左右にボタンがある端末向け）
@@ -43,9 +43,6 @@ CrossPoint 公式の更新を取り込む手順は、[docs/vertical-writing.md](
 ## 使い方
 
 ### 書き込み
-
-> [!NOTE]
-> 最初のリリースは準備中です。公開されるまでは、[ビルド](#ビルド)の手順に沿ってご自身でビルドした `firmware.bin` をお使いください。
 
 [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)から、端末に合ったファームウェアをダウンロードします。
 [CrossPoint 公式の書き込みページ](https://crosspointreader.com/install)で端末を選び、`Advanced options` の `Custom .bin` に指定します。
@@ -121,7 +118,7 @@ pio run -e picco
 ## 主な制限
 
 - 新しい Picco の一部では、タッチ用の部品が異なるためタッチ操作ができません（CrossPoint 公式 v2.1.0 と共通の問題、[Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)）。
-- 3桁以上の半角数字と半角の `!?` は、横に倒して表示します。
+- 3桁以上の半角数字は、横に倒して表示します。ただし、本に縦中横の指定がある4桁までの数字は、横に並べて表示します。
 - 縦書きではドロップキャップと Focus Reading を使えません。
 - 著作権保護技術の LCP で保護された本には対応していません。CrossPoint 公式のリリースだけに含まれるキーが必要なためです。
 
@@ -156,12 +153,12 @@ The image at the top of this page was made by running this fork's rendering code
 > [!IMPORTANT]
 > **This is a personal project, made to try vertical writing on the BOOX Picco.**
 > It may also run on the other devices that the official CrossPoint supports, but the author has tested it only on the BOOX Picco.
-> Even there, the checks on the device covered mainly the overall display and furigana, not every feature.
+> Even there, the checks on the device covered mainly the overall display, furigana, emphasis marks, side lines, tate-chu-yoko, and gaiji images, not every feature.
 > There is no warranty. Flash it at your own risk.
 
 ## Features
 
-- Vertical EPUB pages, including furigana, upright one- and two-digit numbers (tate-chu-yoko), adjusted positions for punctuation and small kana, tables, and images
+- Vertical EPUB pages, including furigana, emphasis marks, lines beside the text (underline and overline), tate-chu-yoko, adjusted positions for punctuation and small kana, tables, images, and character-sized images in the line (gaiji)
 - Automatic detection of Japanese and Chinese books that turn pages from right to left, with a manual switch between vertical and horizontal
 - Page-turn taps and swipes, text selection, and link taps that match vertical pages
 - A setting that swaps the page-turn buttons in vertical books only, for devices with buttons on the left and right
@@ -182,9 +179,6 @@ The [specification and implementation notes](../docs/vertical-writing-spec.md#ve
 ## Usage
 
 ### Flashing
-
-> [!NOTE]
-> The first release is not out yet. Until then, [build the firmware yourself](#building) and use `firmware.bin`.
 
 Download the file for your device from [Releases](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases).
 
@@ -258,7 +252,7 @@ To build for another device, replace `picco` with the environment name for that 
 ## Main limitations
 
 - Touch does not work on some newer Picco units, which use a different touch controller. The official CrossPoint v2.1.0 has the same problem ([Issue #4947](https://github.com/crosspoint-reader/crosspoint-reader/issues/4947)).
-- Half-width numbers of three or more digits and half-width `!?` are drawn sideways.
+- Half-width numbers of three or more digits are drawn sideways, except numbers of up to four digits that the book marks as tate-chu-yoko.
 - Drop caps and Focus Reading are not available on vertical pages.
 - Books protected with LCP are not supported. They need a key that only the official CrossPoint releases contain.
 

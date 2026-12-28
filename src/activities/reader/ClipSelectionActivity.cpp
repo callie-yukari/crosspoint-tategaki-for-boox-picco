@@ -194,6 +194,9 @@ bool ClipSelectionActivity::extractWords() {
         if (block->wordStartsParagraph(i)) paragraphStartPending = true;
         const char* text = block->wordText(i);
         if (!clippingText::hasVisibleText(text)) continue;
+        // The blank under an inline image has no source text to select.
+        const auto source = block->wordSourceRange(i);
+        if (source.start == source.end && source.start != UINT32_MAX) continue;
 
         const auto style = static_cast<EpdFontFamily::Style>(block->wordStyle(i) & ~EpdFontFamily::UNDERLINE);
         const int wordFont = TextBlock::renderFontId(renderer, block->wordFontId(i, fontId), fontId);

@@ -308,6 +308,8 @@ void ChapterHtmlSlimParser::applyInlinePresentationToEntry(StyleStackEntry& entr
     entry.hasTextTransform = true;
     entry.textTransform = css.textTransform;
   }
+  entry.emphasisMark = css.emphasisMark;
+  entry.textCombine = css.textCombine;
   if (css.defined.fontFamily) {
     entry.hasFontFamily = true;
     entry.fontFamily = css.fontFamily;
@@ -331,7 +333,8 @@ void ChapterHtmlSlimParser::pushBlockTextStyleEntry(const CssStyle& cssStyle) {
                                             [](const StyleStackEntry& entry) { return entry.hasFontScale; });
   if (!cssStyle.hasFontWeight() && !cssStyle.hasFontStyle() && !cssStyle.hasTextDecoration() &&
       !cssStyle.hasSmallCaps() && !cssStyle.hasTextTransform() && !cssStyle.defined.whiteSpace &&
-      !cssStyle.hasDirection() && !cssStyle.hasTextAlign() && !sized && !cssStyle.defined.fontFamily) {
+      !(vertical && (cssStyle.hasEmphasisMark() || cssStyle.hasTextCombine())) && !cssStyle.hasDirection() &&
+      !cssStyle.hasTextAlign() && !sized && !cssStyle.defined.fontFamily) {
     return;
   }
 
@@ -393,6 +396,8 @@ void ChapterHtmlSlimParser::updateEffectiveInlineStyle() {
   effectiveSmallCaps = currentCssStyle.hasSmallCaps() && currentCssStyle.smallCaps;
   effectiveTextTransform = currentCssStyle.hasTextTransform() ? currentCssStyle.textTransform : CssTextTransform::None;
   effectivePreserveWhitespace = currentCssStyle.defined.whiteSpace && currentCssStyle.preserveWhitespace;
+  effectiveEmphasisMark = currentCssStyle.emphasisMark;
+  effectiveTextCombine = currentCssStyle.textCombine == CssTextCombine::All;
   bool paragraphDirectionDefined = false;
   bool paragraphIsRtl = false;
   if (!blockStyleStack.empty()) {
@@ -427,6 +432,8 @@ void ChapterHtmlSlimParser::updateEffectiveInlineStyle() {
       effectiveSmallCaps = entry.smallCaps;
     }
     if (entry.hasTextTransform) effectiveTextTransform = entry.textTransform;
+    if (entry.emphasisMark != CSS_EMPHASIS_UNSET) effectiveEmphasisMark = entry.emphasisMark;
+    if (entry.textCombine != CssTextCombine::Unset) effectiveTextCombine = entry.textCombine == CssTextCombine::All;
     if (entry.hasDirection) {
       effectiveDirectionDefined = true;
       effectiveDirection = entry.direction;
@@ -488,7 +495,10 @@ void ChapterHtmlSlimParser::emitCurrentPage() {
     if (box.top >= 0) box.continued = true;
     box.top = box.bottom = -1;
   }
-  if (vertical && currentPage) verticalLayout::finishPage(*currentPage, viewportHeight);
+  if (vertical && currentPage) {
+    placeInlineImages();
+    verticalLayout::finishPage(*currentPage, viewportHeight);
+  }
   completePageFn(std::move(currentPage), xpathParagraphIndex, xpathListItemIndex, currentPageVisibleOffset);
   recentLineCount = 0;
   keepWithNextLines = 0;
@@ -881,8 +891,118 @@ void ChapterHtmlSlimParser::setCurrentPageVisibleOffset(const uint32_t offset) {
   currentPageVisibleOffsetSet = true;
 }
 
+// Reserves room in the text for an image about the size of a character. The size is the
+// layout size in the turned frame. Returns false for an image that is not that small.
+bool ChapterHtmlSlimParser::addInlineImage(const std::string& imagePath, const std::string& srcPath, int width,
+                                           int height) {
+  constexpr int MAX_INLINE_IMAGE_EMS = 4;
+  // Bounds the memory for images that wait for their page. More of them become blocks.
+  constexpr size_t MAX_PENDING_INLINE_IMAGES = 64;
+  const int em = renderer.verticalEm(fontId, EpdFontFamily::REGULAR);
+  if (!currentTextBlock || em <= 0 || width > em * MAX_INLINE_IMAGE_EMS || height * 2 > em * 3) return false;
+  if (inlineImages.size() >= MAX_PENDING_INLINE_IMAGES) return false;
+
+  if (partWordBufferIndex > 0) {
+    flushPartWordBuffer();
+    nextWordContinues = true;
+  }
+  if (height > em) {
+    width = width * em / height;
+    height = em;
+  }
+  inlineImages.push_back(
+      {visibleTextOffset, static_cast<int16_t>(width), static_cast<int16_t>(height), imagePath, srcPath});
+  const int blanks = std::max(1, (width + em / 2) / em);
+  char* end = partWordBuffer;
+  for (int i = 0; i < blanks; ++i) end = utf8AppendCodepoint(end, 0x3000);
+  partWordBufferIndex = static_cast<int>(end - partWordBuffer);
+  partWordVisibleOffset = visibleTextOffset;
+  flushPartWordBuffer(/*wholeWord=*/true);
+  nextWordContinues = true;
+  return true;
+}
+
+void ChapterHtmlSlimParser::placeInlineImages() {
+  if (inlineImages.empty()) return;
+  const int sectionEm = renderer.verticalEm(fontId, EpdFontFamily::REGULAR);
+  const size_t elementCount = currentPage->elements.size();
+  for (size_t e = 0; e < elementCount; ++e) {
+    if (currentPage->elements[e]->getTag() != TAG_PageLine) continue;
+    const auto& line = static_cast<const PageLine&>(*currentPage->elements[e]);
+    const TextBlock& block = *line.getBlock();
+    for (uint16_t i = 0; i < block.wordCount(); ++i) {
+      // Several words can share the offset, but the blanks come first.
+      if (strncmp(block.wordText(i), "\u3000", 3) != 0) continue;
+      const auto found = std::find_if(inlineImages.begin(), inlineImages.end(), [&](const InlineImage& candidate) {
+        return candidate.visibleOffset == block.wordSourceRange(i).start;
+      });
+      if (found == inlineImages.end()) continue;
+      const InlineImage image = std::move(*found);
+      inlineImages.erase(found);
+
+      const int wordFont = TextBlock::renderFontId(renderer, block.wordFontId(i, fontId), fontId);
+      const int em = renderer.verticalEm(wordFont, block.wordStyle(i));
+      const int room = em * (block.wordTextLen(i) / 3);
+      int width = image.width * em / sectionEm;
+      int height = image.height * em / sectionEm;
+      if (width > room) {
+        height = height * room / width;
+        width = room;
+      }
+      width = std::max(1, width);
+      height = std::max(1, height);
+
+      const int ascender = block.lineAscent(renderer, fontId);
+      const int emTop = line.yPos + block.getRubyShift(ascender) + ascender - verticalText::emAscent(em);
+      auto imageBlock = makeUniqueNoThrow<ImageBlock>(image.imagePath, image.srcPath, static_cast<int16_t>(height),
+                                                      static_cast<int16_t>(width));
+      auto pageImage = imageBlock ? makeUniqueNoThrow<PageImage>(
+                                        std::move(imageBlock),
+                                        static_cast<int16_t>(line.xPos + block.wordXpos(i) + (room - width) / 2),
+                                        static_cast<int16_t>(std::max(0, emTop + (em - height) / 2)))
+                                  : nullptr;
+      if (!pageImage) {
+        LOG_ERR("EHP", "OOM: inline image");
+        layoutOom = true;
+        return;
+      }
+      currentPage->elements.push_back(std::move(pageImage));
+    }
+  }
+}
+
+// Adds the buffered word with a mark beside each character, set as that character's ruby.
+void ChapterHtmlSlimParser::addEmphasizedWord(const EpdFontFamily::Style style, const uint8_t linkId,
+                                              const uint8_t sizeSlot) {
+  std::string mark;
+  utf8AppendCodepoint(effectiveEmphasisMark, mark);
+  const auto* cursor = reinterpret_cast<const unsigned char*>(partWordBuffer);
+  uint32_t offset = partWordVisibleOffset;
+  bool continues = nextWordContinues;
+  bool noSpaceBefore = effectivePreserveWhitespace;
+  while (*cursor) {
+    const auto* const start = cursor;
+    const uint32_t startOffset = offset++;
+    const bool marked = verticalText::takesEmphasis(utf8NextCodepoint(&cursor));
+    while (*cursor) {
+      const auto* next = cursor;
+      const uint32_t cp = utf8NextCodepoint(&next);
+      if (!utf8IsCombiningMark(cp) && (marked || verticalText::takesEmphasis(cp))) break;
+      cursor = next;
+      offset++;
+    }
+    currentTextBlock->addWord(std::string(reinterpret_cast<const char*>(start), cursor - start), style, false,
+                              continues, startOffset, linkId, sizeSlot, noSpaceBefore);
+    if (marked && !currentTextBlock->isEmpty()) {
+      currentTextBlock->setRubyForWordAt(currentTextBlock->size() - 1, mark);
+    }
+    continues = true;
+    noSpaceBefore = false;
+  }
+}
+
 // flush the contents of partWordBuffer to currentTextBlock
-void ChapterHtmlSlimParser::flushPartWordBuffer() {
+void ChapterHtmlSlimParser::flushPartWordBuffer(bool wholeWord) {
   // Block creation failed (OOM): drop the buffered text; parseStep() is about
   // to fail the build via layoutOom.
   if (!currentTextBlock) {
@@ -910,6 +1030,10 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::ITALIC);
   }
   fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | fontStyleForTextDecoration(effectiveTextDecoration));
+  if (vertical && (effectiveTextDecoration & CssTextDecoration::Overline) != CssTextDecoration::None) {
+    // Vertical text draws its underline on the right, which is the side of an overline.
+    fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::UNDERLINE);
+  }
   if (effectiveSmallCaps) {
     fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::SMALL_CAPS);
   }
@@ -955,8 +1079,19 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
                                            : (inlineSize.valid ? inlineSize.scale : blockStyle.fontScale);
     sizeSlot = currentTextBlock->sizeSlotFor(scale, effectiveFontFamily);
   }
-  currentTextBlock->addWord(partWordBuffer, fontStyle, false, nextWordContinues, partWordVisibleOffset, linkId,
-                            sizeSlot, effectivePreserveWhitespace);
+  constexpr int MAX_COMBINED_CHARS = 4;
+  if (vertical && !wholeWord && effectiveTextCombine && partWordBufferIndex <= MAX_COMBINED_CHARS) {
+    wholeWord = std::all_of(partWordBuffer, partWordBuffer + partWordBufferIndex,
+                            [](const char c) { return c > ' ' && c <= '~'; });
+  }
+  if (wholeWord) sizeSlot |= ParsedText::WHOLE_WORD_FLAG;
+  // Ruby takes the place of emphasis marks on the same text.
+  if (vertical && effectiveEmphasisMark > CSS_EMPHASIS_NONE && !inRuby) {
+    addEmphasizedWord(fontStyle, linkId, sizeSlot);
+  } else {
+    currentTextBlock->addWord(partWordBuffer, fontStyle, false, nextWordContinues, partWordVisibleOffset, linkId,
+                              sizeSlot, effectivePreserveWhitespace);
+  }
   if (insideTableCell && !tableRowStacked) {
     tableRowTextBytes += wordBytes;
     size_t rowWords = currentTextBlock->size();
@@ -1852,8 +1987,11 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   if (self->tableDepth >= 1 && self->insideTableCell &&
       (isHeaderOrBlock(name) || strcmp(name, "hr") == 0 || matches(name, IMAGE_TAGS, std::size(IMAGE_TAGS)))) {
     // ponytail: rich cells use full-width flow; keep a grid only for plain inline content.
-    if (self->partWordBufferIndex > 0) self->flushPartWordBuffer();
+    const bool splitsWord = self->partWordBufferIndex > 0;
+    if (splitsWord) self->flushPartWordBuffer();
     self->fallbackTableRowToStacked();
+    // An inline image continues the text before it. A new block clears this again.
+    if (self->vertical && splitsWord) self->nextWordContinues = true;
   }
 
   if (matches(name, IMAGE_TAGS, std::size(IMAGE_TAGS))) {
@@ -2051,6 +2189,12 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                   displayWidth = (int)(dims.width * scale);
                   displayHeight = (int)(dims.height * scale);
                   LOG_DBG("EHP", "Display size: %dx%d (scale %.2f)", displayWidth, displayHeight, scale);
+                }
+
+                if (self->vertical &&
+                    self->addInlineImage(cachedImagePath, resolvedPath, displayWidth, displayHeight)) {
+                  self->depth += 1;
+                  return;
                 }
 
                 // Flush any pending text block so it appears before the image
@@ -2499,8 +2643,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     }
     if (sized || cssStyle.hasFontWeight() || cssStyle.hasFontStyle() || cssStyle.hasTextDecoration() ||
         cssStyle.hasSmallCaps() || cssStyle.hasTextTransform() || cssStyle.defined.whiteSpace ||
-        cssStyle.hasDirection() || cssStyle.hasVerticalAlign() || inheritedTableTextAlign ||
-        cssStyle.defined.fontFamily) {
+        (self->vertical && (cssStyle.hasEmphasisMark() || cssStyle.hasTextCombine())) || cssStyle.hasDirection() ||
+        cssStyle.hasVerticalAlign() || inheritedTableTextAlign || cssStyle.defined.fontFamily) {
       // Flush buffer before style change so preceding text gets current style
       if (self->partWordBufferIndex > 0) {
         self->flushPartWordBuffer();
@@ -3284,7 +3428,7 @@ bool ChapterHtmlSlimParser::finishParse() {
     currentTextBlock.reset();
   }
 
-  return !stopRequested;
+  return !stopRequested && !layoutOom;
 }
 
 bool ChapterHtmlSlimParser::parseAndBuildPages() {

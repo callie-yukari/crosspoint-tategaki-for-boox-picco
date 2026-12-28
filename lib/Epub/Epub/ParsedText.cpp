@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../GfxRenderer/VerticalText.h"
 #include "CjkBreaks.h"
 #include "TokenBoundary.h"
 #include "hyphenation/HyphenationCommon.h"
@@ -541,6 +542,11 @@ void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle,
     wordVisibleOffsetDeltas.reserve(newCapacity);
   };
 
+  if (sizeSlot & WHOLE_WORD_FLAG) {
+    pushToken(word, effectiveAttachToPrevious, effectiveNoSpaceBefore, /*focusBoundary=*/0, visibleTextOffset);
+    return;
+  }
+
   if (auto breakOffsets = CjkBreaks::characterBreakByteOffsets(word); !breakOffsets.empty()) {
     // CJK-heavy paragraphs can push hundreds of tiny tokens quickly when CSS toggles
     // inline styles. Reserve once up front to avoid repeated vector growth reallocations.
@@ -768,7 +774,7 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
   if (blockStyle.textIndentDefined && blockStyle.textIndent < 0) return blockStyle.textIndent;
   if (paragraphIndentSpaces == 0) return 0;
   // Japanese books often indent with an ideographic space already; don't indent twice.
-  if (!words.empty() && firstCodepoint(wordAt(0)) == 0x3000) return 0;
+  if (!words.empty() && firstCodepoint(wordAt(0)) == 0x3000 && !isWholeWord(0)) return 0;
   return scaleSpace(renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR), wordSpacingPercent) * paragraphIndentSpaces;
 }
 // Consumes data to minimize memory usage
@@ -937,8 +943,7 @@ int ParsedText::calculateRubyExtraStartOffset(const size_t wordIdx, const size_t
   }
   int groupActualWidth = 0;
   for (size_t k = 0; k < groupWordCount; ++k) {
-    groupActualWidth += measureWordWidth(renderer, fontId, wordAt(wordIdx + k), getWordStyleAt(wordIdx + k),
-                                         blockStyle.characterSpacing, wordSpacingPercent);
+    groupActualWidth += rubyBaseWidth(renderer, fontId, wordIdx + k);
   }
   const int rubyWidth =
       renderer.getTextAdvanceX(fontId, rubyTexts[wordIdx].c_str(), EpdFontFamily::SUP, blockStyle.characterSpacing);
@@ -977,8 +982,7 @@ int ParsedText::calculateRubyExtraEndOffset(const size_t lineStartIdx, const siz
   // Measure the group.
   int groupActualWidth = 0;
   for (size_t k = leaderIdx; k < lineBreakIdx; ++k) {
-    groupActualWidth += measureWordWidth(renderer, fontId, wordAt(k), getWordStyleAt(k), blockStyle.characterSpacing,
-                                         wordSpacingPercent);
+    groupActualWidth += rubyBaseWidth(renderer, fontId, k);
   }
   const int rubyWidth =
       renderer.getTextAdvanceX(fontId, rubyTexts[leaderIdx].c_str(), EpdFontFamily::SUP, blockStyle.characterSpacing);
@@ -1011,8 +1015,27 @@ void ParsedText::clearFirstLineMarksFrom(const size_t firstLineEnd) {
 }
 
 int ParsedText::wordFontId(const size_t wordIndex, const int blockFontId) const {
-  const uint8_t slot = wordSizeSlots[wordIndex] & ~SLOT_FLAGS;
+  const uint8_t slot = wordSizeSlots[wordIndex] & ~(SLOT_FLAGS | WHOLE_WORD_FLAG);
   return slot == 0 || sizeSlotFontIds[slot] == 0 ? blockFontId : sizeSlotFontIds[slot];
+}
+
+int ParsedText::rubyBaseWidth(const GfxRenderer& renderer, const int fontId, const size_t i) const {
+  if (const std::string form = combinedForm(i); !form.empty()) {
+    return renderer.getTextAdvanceX(fontId, form.c_str(), getWordStyleAt(i));
+  }
+  return measureWordWidth(renderer, fontId, wordAt(i), getWordStyleAt(i), blockStyle.characterSpacing,
+                          wordSpacingPercent);
+}
+
+std::string ParsedText::combinedForm(const size_t i) const {
+  std::string form;
+  const auto word = wordAt(i);
+  if (isWholeWord(i) && static_cast<unsigned char>(word.front()) < 0x80) {
+    form.reserve(word.size() + 1);
+    form.push_back(verticalText::COMBINE_MARK);
+    form.append(word);
+  }
+  return form;
 }
 
 uint8_t ParsedText::sizeSlotFor(const float scale, const uint32_t family) {
@@ -1038,6 +1061,10 @@ std::vector<uint16_t> ParsedText::calculateWordWidths(const GfxRenderer& rendere
   wordWidths.reserve(words.size());
 
   for (size_t i = 0; i < words.size(); ++i) {
+    if (const std::string form = combinedForm(i); !form.empty()) {
+      wordWidths.push_back(renderer.getTextAdvanceX(wordFontId(i, fontId), form.c_str(), getWordStyleAt(i)));
+      continue;
+    }
     wordWidths.push_back(measureFocusWordWidth(renderer, wordFontId(i, fontId), wordAt(i), getWordStyleAt(i),
                                                wordFocusBoundary[i], blockStyle.characterSpacing, wordSpacingPercent));
   }
@@ -1374,7 +1401,7 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
                                       const int fontId, std::vector<uint16_t>& wordWidths,
                                       const bool allowFallbackBreaks) {
   // Guard against invalid indices or zero available width before attempting to split.
-  if (availableWidth <= 0 || wordIndex >= words.size()) {
+  if (availableWidth <= 0 || wordIndex >= words.size() || isWholeWord(wordIndex)) {
     return false;
   }
 
@@ -1906,6 +1933,13 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     }
   }
 
+  for (size_t i = 0; i < lineWordCount; i++) {
+    std::string form = combinedForm(lastBreakAt + (willReorder ? visualOrderScratch[i] : i));
+    if (form.empty()) continue;
+    if (lineDisplay.empty()) lineDisplay.resize(lineWordCount);
+    lineDisplay[i] = std::move(form);
+  }
+
   // Lines mixing sizes or using small caps carry per-word fonts; slots resolving to the block
   // font collapse to 0.
   const auto attachWordFonts = [&](TextBlock& block) {
@@ -1957,6 +1991,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     if (logical + 1 < words.size() && visibleOffsetAt(logical + 1) > start) {
       end = std::min(end, visibleOffsetAt(logical + 1));
     }
+    // The blank held for an inline image is not part of the source text.
+    if (isWholeWord(logical) && firstCodepoint(wordAt(logical)) == 0x3000) end = start;
     sourceRanges.push_back({start, end});
   }
 

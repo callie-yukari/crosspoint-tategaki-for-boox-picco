@@ -30,12 +30,12 @@ std::vector<std::string> runsOf(const char* text) {
 using Runs = std::vector<std::string>;
 
 // x of the first word of a paragraph laid out with the given indent setting.
-int firstWordX(const char* text, const uint8_t indentSpaces) {
+int firstWordX(const char* text, const uint8_t indentSpaces, const uint8_t sizeSlot = 0) {
   GfxRenderer renderer;
   BlockStyle style;
   style.alignment = CssTextAlign::Left;
   ParsedText paragraph(false, false, style, indentSpaces);
-  paragraph.addWord(text, EpdFontFamily::REGULAR);
+  paragraph.addWord(text, EpdFontFamily::REGULAR, false, false, 0, 0, sizeSlot);
   int x = -1;
   paragraph.layoutAndExtractLines(renderer, 0, 400, [&](std::unique_ptr<TextBlock> block, auto) {
     if (x < 0) x = block->wordXpos(0);
@@ -68,6 +68,37 @@ std::vector<std::unique_ptr<Page>> verticalPages(const std::string& body, std::s
   return pages;
 }
 
+// Every word of the pages, as its text, "/" and its ruby if any, and "|" and its display form if any.
+std::vector<std::string> wordsOf(const std::vector<std::unique_ptr<Page>>& pages) {
+  std::vector<std::string> words;
+  for (const auto& page : pages) {
+    for (const auto& element : page->elements) {
+      if (element->getTag() != TAG_PageLine) continue;
+      const auto& block = *static_cast<const PageLine&>(*element).getBlock();
+      const auto& ruby = block.getRubyTexts();
+      for (uint16_t i = 0; i < block.wordCount(); ++i) {
+        std::string word = block.wordText(i);
+        if (i < ruby.size() && !ruby[i].empty()) word += "/" + ruby[i];
+        if (const char* form = block.displayForm(i)) word += std::string("|") + form;
+        words.push_back(word);
+      }
+    }
+  }
+  return words;
+}
+
+// An image header of the given size, for an epub whose every image is this one.
+std::shared_ptr<Epub> epubWithImage(const uint8_t width, const uint8_t height) {
+  auto epub = std::make_shared<Epub>();
+  epub->imageBytes = {'G', 'I', 'F', '8', '9', 'a', width, 0, height, 0};
+  return epub;
+}
+
+struct GifProbeScope {
+  GifProbeScope() { Epub::enableGifProbeForTest = true; }
+  ~GifProbeScope() { Epub::enableGifProbeForTest = false; }
+};
+
 std::string repeated(const char* text, const int count) {
   std::string result;
   for (int i = 0; i < count; ++i) result += text;
@@ -88,6 +119,30 @@ TEST(VerticalTextRuns, OnlyOneOrTwoStandaloneDigitsAreTateChuYoko) {
   EXPECT_EQ(runsOf("2026年"), (Runs{"2026R", "年U"}));
   EXPECT_EQ(runsOf("5G"), (Runs{"5GR"}));
   EXPECT_EQ(runsOf("（12）"), (Runs{"（R", "12T", "）R"}));
+}
+
+TEST(VerticalTextRuns, TwoExclamationOrQuestionMarksAreTateChuYoko) {
+  EXPECT_EQ(runsOf("何!?」"), (Runs{"何U", "!?T", "」R"}));
+  EXPECT_EQ(runsOf("え!!"), (Runs{"えU", "!!T"}));
+  EXPECT_EQ(runsOf("え!"), (Runs{"えU", "!R"}));
+  EXPECT_EQ(runsOf("え!!!"), (Runs{"えU", "!!!R"}));
+  EXPECT_EQ(runsOf("Yes!?"), (Runs{"Yes!?R"}));
+  EXPECT_EQ(runsOf("1!"), (Runs{"1!R"}));
+}
+
+TEST(VerticalTextRuns, ACombinedWordIsOneRun) {
+  EXPECT_EQ(runsOf("\x01"
+                   "100"),
+            (Runs{"100T"}));
+}
+
+TEST(VerticalTextRuns, EmphasisSkipsSpacesPunctuationAndLatin) {
+  for (const char32_t cp : U"猫はっーゝ々Ａ") {
+    if (cp) EXPECT_TRUE(verticalText::takesEmphasis(cp)) << std::hex << static_cast<uint32_t>(cp);
+  }
+  for (const char32_t cp : U"　、。・！？「」（）〜…A1") {
+    if (cp) EXPECT_FALSE(verticalText::takesEmphasis(cp)) << std::hex << static_cast<uint32_t>(cp);
+  }
 }
 
 TEST(VerticalTextRuns, CombiningMarksStayWithTheirLetter) {
@@ -208,6 +263,156 @@ TEST(VerticalPage, ImagesKeepTheirUprightSize) {
   EXPECT_EQ(image.getHeight(), 100);
 }
 
+TEST(VerticalPage, EmphasisIsRubyOnEachCharacter) {
+  EXPECT_EQ(wordsOf(verticalPages("<p>は<span style=\"text-emphasis-style: filled sesame\">猫だ。</span>と</p>")),
+            (Runs{"は", "猫/﹅", "だ/﹅", "。", "と"}));
+  EXPECT_EQ(wordsOf(verticalPages("<p style=\"-epub-text-emphasis-style: open sesame\">猫"
+                                  "<span style=\"text-emphasis: none\">は</span></p>")),
+            (Runs{"猫/﹆", "は"}));
+}
+
+TEST(VerticalPage, RubyReplacesEmphasis) {
+  EXPECT_EQ(wordsOf(verticalPages("<p style=\"text-emphasis: sesame\"><ruby>猫<rt>ねこ</rt></ruby>だ</p>")),
+            (Runs{"猫/ねこ", "だ/﹅"}));
+}
+
+TEST(VerticalPage, EmphasisKeepsSourceOffsetsAndLineBreakRules) {
+  const auto pages = verticalPages("<p><span style=\"text-emphasis: sesame\">" + repeated("猫。", 500) + "</span></p>");
+  uint32_t expected = 0;
+  for (const auto& page : pages) {
+    for (const auto& element : page->elements) {
+      const auto& block = *static_cast<const PageLine&>(*element).getBlock();
+      EXPECT_STREQ(block.wordText(0), "猫");
+      for (uint16_t i = 0; i < block.wordCount(); ++i) {
+        EXPECT_EQ(block.wordSourceRange(i).start, expected++);
+      }
+    }
+  }
+  EXPECT_EQ(expected, 1000u);
+}
+
+TEST(VerticalPage, OverlineIsTheRightHandLine) {
+  const auto pages = verticalPages("<p><span style=\"text-decoration: overline\">猫</span></p>");
+  const auto& block = *static_cast<const PageLine&>(*pages.at(0)->elements.at(0)).getBlock();
+  EXPECT_EQ(block.wordStyle(0), EpdFontFamily::UNDERLINE);
+}
+
+TEST(VerticalPage, CombinedTextIsOneWordWithItsOwnForm) {
+  const auto combined = [](const std::string& text) {
+    return wordsOf(verticalPages("<p>第<span style=\"text-combine-upright: all\">" + text + "</span>回</p>"));
+  };
+  EXPECT_EQ(combined("100"), (Runs{"第",
+                                   "100|\x01"
+                                   "100",
+                                   "回"}));
+  EXPECT_EQ(combined("1-2"), (Runs{"第",
+                                   "1-2|\x01"
+                                   "1-2",
+                                   "回"}));
+  EXPECT_EQ(combined("12345"), (Runs{"第", "12345", "回"}));
+  EXPECT_EQ(combined("猫"), (Runs{"第", "猫", "回"}));
+}
+
+TEST(VerticalPage, CharacterSizedImagesStayInTheLine) {
+  const GifProbeScope probe;
+  const auto pages =
+      verticalPages("<p>猫<img src=\"g.gif\" style=\"width:1em;height:1em\"/>は</p>", epubWithImage(64, 64));
+  ASSERT_EQ(pages.size(), 1u);
+  EXPECT_EQ(wordsOf(pages), (Runs{"猫", "　", "は"}));
+  ASSERT_EQ(pages[0]->elements.size(), 2u);
+  const auto& line = static_cast<const PageLine&>(*pages[0]->elements[0]);
+  ASSERT_EQ(pages[0]->elements[1]->getTag(), TAG_PageImage);
+  const auto& image = static_cast<const PageImage&>(*pages[0]->elements[1]);
+  // 12 px (the fixture's CSS em) in the middle of the 16 px em box.
+  EXPECT_EQ(image.getImageBlock().getWidth(), 12);
+  EXPECT_EQ(image.getImageBlock().getHeight(), 12);
+  EXPECT_EQ(image.xPos, line.xPos + line.getBlock()->wordXpos(1) + 2);
+  // The character after the image keeps its place in the source text.
+  EXPECT_EQ(line.getBlock()->wordSourceRange(2).start, 1u);
+}
+
+TEST(VerticalPage, LongInlineImagesTakeSeveralCharacters) {
+  const GifProbeScope probe;
+  const auto pages = verticalPages("<p>猫<img src=\"g.gif\"/>は</p>", epubWithImage(16, 32));
+  EXPECT_EQ(wordsOf(pages), (Runs{"猫", "　　", "は"}));
+  const auto& image = static_cast<const PageImage&>(*pages.at(0)->elements.at(1)).getImageBlock();
+  EXPECT_EQ(image.getWidth(), 16);
+  EXPECT_EQ(image.getHeight(), 32);
+}
+
+TEST(VerticalPage, InlineImagesContinueTheWordInTableCells) {
+  const GifProbeScope probe;
+  const auto epub = epubWithImage(16, 16);
+  const auto xOfLastWord = [&](const char* body) {
+    const auto pages = verticalPages(body, epub);
+    const auto& block = *static_cast<const PageLine&>(*pages.at(0)->elements.at(0)).getBlock();
+    EXPECT_EQ(block.wordCount(), 3);
+    return block.wordXpos(2) - block.wordXpos(0);
+  };
+  EXPECT_EQ(xOfLastWord("<table><tr><td>猫<img src=\"g.gif\"/>は</td></tr></table>"),
+            xOfLastWord("<p>猫<img src=\"g.gif\"/>は</p>"));
+}
+
+TEST(VerticalPage, InlineImagesInCombinedTextStayWholeWords) {
+  const GifProbeScope probe;
+  const auto epub = epubWithImage(16, 16);
+  const auto firstX = [&](const char* body) {
+    const auto pages = verticalPages(body, epub);
+    return static_cast<const PageLine&>(*pages.at(0)->elements.at(0)).getBlock()->wordXpos(0);
+  };
+  EXPECT_EQ(firstX("<p><span style=\"text-combine-upright: all\"><img src=\"g.gif\"/></span>は</p>"),
+            firstX("<p><img src=\"g.gif\"/>は</p>"));
+}
+
+TEST(VerticalPage, InlineImagesAreNotPartOfTheSourceText) {
+  const GifProbeScope probe;
+  const auto pages = verticalPages("<p>猫<img src=\"g.gif\"/>は</p>", epubWithImage(16, 16));
+  const auto range = static_cast<const PageLine&>(*pages.at(0)->elements.at(0)).getBlock()->wordSourceRange(1);
+  EXPECT_EQ(range.start, 1u);
+  EXPECT_EQ(range.end, 1u);
+}
+
+TEST(VerticalPage, NoImageIsLostWhenManyFollowEachOther) {
+  const GifProbeScope probe;
+  std::string body = "<p>猫";
+  for (int i = 0; i < 300; ++i) body += "<img src=\"g.gif\"/>";
+  const auto pages = verticalPages(body + "は</p>", epubWithImage(16, 16));
+  int images = 0;
+  for (const auto& page : pages) {
+    for (const auto& element : page->elements) images += element->getTag() == TAG_PageImage;
+  }
+  EXPECT_EQ(images, 300);
+}
+
+TEST(VerticalPage, InlineImagesFollowTheirLinesAcrossPages) {
+  const GifProbeScope probe;
+  std::string body;
+  for (int i = 0; i < 40; ++i) body += "<p>　" + repeated("猫", 97 + i % 5) + "<img src=\"g.gif\"/>　は</p>";
+  const auto pages = verticalPages(body, epubWithImage(16, 16));
+  ASSERT_GT(pages.size(), 1u);
+  int images = 0;
+  for (const auto& page : pages) {
+    // An image sits over a blank that is not the indent and is followed by a space of the text.
+    for (const auto& element : page->elements) {
+      if (element->getTag() != TAG_PageImage) continue;
+      ++images;
+      const bool overBlank = std::any_of(page->elements.begin(), page->elements.end(), [&](const auto& other) {
+        if (other->getTag() != TAG_PageLine || std::abs(other->yPos - element->yPos) > 4) return false;
+        const auto& block = *static_cast<const PageLine&>(*other).getBlock();
+        for (uint16_t i = 0; i + 1 < block.wordCount(); ++i) {
+          if (block.wordXpos(i) == element->xPos && std::string(block.wordText(i)) == "　" &&
+              block.wordSourceRange(i).start == block.wordSourceRange(i + 1).start) {
+            return true;
+          }
+        }
+        return block.wordXpos(block.wordCount() - 1) == element->xPos;
+      });
+      EXPECT_TRUE(overBlank);
+    }
+  }
+  EXPECT_EQ(images, 40);
+}
+
 TEST(JapaneseLineBreaks, MarksStayWithTheirNeighbours) {
   const auto breaks = CjkBreaks::boundaryAllowsBreak;
   EXPECT_TRUE(breaks(U'猫', U'は'));
@@ -226,4 +431,6 @@ TEST(IdeographicSpaceIndent, ReplacesTheIndentSetting) {
   EXPECT_EQ(firstWordX("猫", 2), 8);
   EXPECT_EQ(firstWordX("　猫", 2), 0);
   EXPECT_EQ(firstWordX("　猫", 0), 0);
+  // A paragraph that starts with an inline image is still indented.
+  EXPECT_EQ(firstWordX("　", 2, ParsedText::WHOLE_WORD_FLAG), 8);
 }

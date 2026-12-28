@@ -34,7 +34,7 @@ CrossPoint 公式のサイトの書き込みページは Picco に対応して�
 - パソコン版の Chrome または Edge と、データ通信に対応した USB ケーブル
 - [リリース](https://github.com/callie-yukari/crosspoint-tategaki-for-boox-picco/releases)に添付した `crosspoint-<版>-picco.bin`
 
-最初のリリースは準備中です。公開されるまで、または自分でビルドする場合は、`pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を使います。
+自分でビルドする場合だけ、`pio run -e picco` を実行し、`.pio/build/picco/firmware.bin` を使います。
 同じ場所にできる `firmware.factory.bin` は、アプリ以外の領域も含むため使いません。
 
 ### 書き込みモードにする方法
@@ -76,8 +76,8 @@ CrossPoint がすでに動いている場合、この操作は不要です。
 
 1. CrossPoint 公式のリポジトリを `upstream` として登録し、`git fetch upstream --tags` を実行します。
 2. 作業用ブランチで、取り込みたいタグを `git merge` します。
-3. `SECTION_FILE_VERSION` と `BOOK_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
-   CrossPoint 公式と番号が重ならないように、それぞれ 120 と 112 から始めています。
+3. `SECTION_FILE_VERSION`、`BOOK_CACHE_VERSION`、`CSS_CACHE_VERSION` が競合した場合は、このフォークの値より1つ大きい値にします。
+   CrossPoint 公式と番号が重ならないように、それぞれ 120、112、120 から始めています。
 4. `.github/workflows/release.yml` が競合した場合は、このフォークのタグ形式の確認、PR でのビルド、`SHA256SUMS` の作成を残します。
    対応機種が増えた場合は、`.github/README.md` の対応機種の一覧（日本語と英語）にも追加します。
 5. `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` と `pio run -e picco` を実行します。

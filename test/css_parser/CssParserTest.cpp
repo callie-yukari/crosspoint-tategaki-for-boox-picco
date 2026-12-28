@@ -473,6 +473,50 @@ TEST_F(CssParserTest, ParsesTextTransformThroughCache) {
   EXPECT_EQ(reader.resolveStyle("span", "bogus").textTransform, CssTextTransform::Uppercase);
 }
 
+TEST_F(CssParserTest, ParsesJapaneseTextStylesThroughCache) {
+  CssParser writer(cachePath());
+  ASSERT_EQ(loadCss(writer,
+                    ".sesame { text-emphasis-style: filled sesame; }\n"
+                    ".open { -epub-text-emphasis-style: open; }\n"
+                    ".circle { -webkit-text-emphasis: circle filled red; }\n"
+                    ".string { text-emphasis: '\xC3\x97'; }\n"
+                    ".escape { text-emphasis: '\\FE45'; }\n"
+                    ".cut { text-emphasis: '\xE3'; }\n"
+                    ".color { text-emphasis: red '\xC3\x97'; }\n"
+                    ".empty { text-emphasis: \"\"; }\n"
+                    ".none { text-emphasis: none; }\n"
+                    ".all { text-combine-upright: all; }\n"
+                    ".old { -webkit-text-combine: horizontal; }\n"
+                    ".epub { -epub-text-combine-horizontal: all; }\n"
+                    ".apart { text-combine-upright: none; }\n"
+                    ".digits { text-combine-upright: digits 2; }\n"
+                    ".over { text-decoration: overline underline; }\n"),
+            CssParser::ParseResult::Complete);
+  ASSERT_TRUE(writer.saveToCache(true));
+
+  CssParser reader(cachePath());
+  ASSERT_EQ(reader.loadFromCache(), CssParser::CacheLoadResult::Complete);
+  const auto mark = [&](const char* name) { return reader.resolveStyle("span", name).emphasisMark; };
+  EXPECT_EQ(mark("sesame"), 0xFE45);
+  EXPECT_EQ(mark("open"), 0xFE46);
+  EXPECT_EQ(mark("circle"), 0x25CF);
+  EXPECT_EQ(mark("string"), 0x00D7);
+  EXPECT_EQ(mark("escape"), 0xFE45);
+  EXPECT_EQ(mark("cut"), 0xFE45);
+  EXPECT_EQ(mark("color"), 0x00D7);
+  EXPECT_EQ(mark("empty"), CSS_EMPHASIS_NONE);
+  EXPECT_EQ(mark("none"), CSS_EMPHASIS_NONE);
+  EXPECT_EQ(mark("all"), CSS_EMPHASIS_UNSET);
+  const auto combine = [&](const char* name) { return reader.resolveStyle("span", name).textCombine; };
+  EXPECT_EQ(combine("all"), CssTextCombine::All);
+  EXPECT_EQ(combine("old"), CssTextCombine::All);
+  EXPECT_EQ(combine("epub"), CssTextCombine::All);
+  EXPECT_EQ(combine("apart"), CssTextCombine::None);
+  EXPECT_EQ(combine("digits"), CssTextCombine::Unset);
+  EXPECT_EQ(reader.resolveStyle("span", "over").textDecoration,
+            CssTextDecoration::Overline | CssTextDecoration::Underline);
+}
+
 TEST_F(CssParserTest, ParsesSmallCapsAndForcedPageBreaks) {
   CssParser writer(cachePath());
   ASSERT_EQ(loadCss(writer,

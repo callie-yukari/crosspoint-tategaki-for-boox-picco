@@ -38,7 +38,8 @@
 // Display text: complex-script words are stored a second time in the form
 // layout measured them in, usually shaped glyph tokens (see
 // GfxRenderer::resolveForDisplay), so a page turn draws exactly that without
-// running the shaper. wordText() stays the logical text for dictionary lookup
+// running the shaper. Tate-chu-yoko words are stored in the form that starts with
+// verticalText::COMBINE_MARK. wordText() stays the logical text for dictionary lookup
 // and text extraction. Absent entirely when no word on the line needs it.
 //
 // Focus split semantics (unchanged from the vector layout): boundary N > 0

@@ -3,6 +3,7 @@
 #include <AsciiText.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <array>
@@ -457,8 +458,8 @@ constexpr std::array STYLE_LENGTH_FIELDS = {
     &CssStyle::paddingRight, &CssStyle::imageHeight, &CssStyle::imageWidth,    &CssStyle::fontSize,
 };
 constexpr size_t STYLE_LENGTH_FIELD_COUNT = STYLE_LENGTH_FIELDS.size();
-constexpr size_t STYLE_WIRE_BYTES = 5 + STYLE_LENGTH_FIELD_COUNT * (sizeof(decltype(CssLength::value)) + 1) + 6 + 14 +
-                                    sizeof(uint32_t) + sizeof(uint32_t);
+constexpr size_t STYLE_WIRE_BYTES = 5 + STYLE_LENGTH_FIELD_COUNT * (sizeof(decltype(CssLength::value)) + 1) + 6 + 15 +
+                                    sizeof(CssStyle::emphasisMark) + sizeof(uint32_t) + sizeof(uint32_t);
 constexpr uint8_t MAX_INITIAL_LETTER = 6;
 
 void encodeStyleWire(const CssStyle& style, uint8_t (&out)[STYLE_WIRE_BYTES]) {
@@ -493,6 +494,9 @@ void encodeStyleWire(const CssStyle& style, uint8_t (&out)[STYLE_WIRE_BYTES]) {
   out[offset++] = style.initialLetter;
   out[offset++] = style.preserveWhitespace ? 1 : 0;
   out[offset++] = static_cast<uint8_t>(style.textTransform);
+  out[offset++] = static_cast<uint8_t>(style.textCombine);
+  memcpy(out + offset, &style.emphasisMark, sizeof(style.emphasisMark));
+  offset += sizeof(style.emphasisMark);
 
   uint32_t definedBits = 0;
   if (style.defined.textAlign) definedBits |= 1 << 0;
@@ -605,6 +609,11 @@ bool decodeStyleWire(const uint8_t (&in)[STYLE_WIRE_BYTES], CssStyle& style) {
   const uint8_t textTransform = in[offset++];
   if (textTransform > static_cast<uint8_t>(CssTextTransform::Unset)) return false;
   style.textTransform = static_cast<CssTextTransform>(textTransform);
+  const uint8_t textCombine = in[offset++];
+  if (textCombine > static_cast<uint8_t>(CssTextCombine::Unset)) return false;
+  style.textCombine = static_cast<CssTextCombine>(textCombine);
+  memcpy(&style.emphasisMark, in + offset, sizeof(style.emphasisMark));
+  offset += sizeof(style.emphasisMark);
 
   uint32_t definedBits = 0;
   memcpy(&definedBits, in + offset, sizeof(definedBits));
@@ -873,9 +882,48 @@ CssTextDecoration CssParser::interpretDecoration(std::string_view val) {
       result = result | CssTextDecoration::Underline;
     } else if (iequalsAscii(token, "line-through")) {
       result = result | CssTextDecoration::LineThrough;
+    } else if (iequalsAscii(token, "overline")) {
+      result = result | CssTextDecoration::Overline;
     }
   });
   return explicitNone ? CssTextDecoration::None : result;
+}
+
+uint16_t CssParser::interpretEmphasis(std::string_view val) {
+  constexpr uint16_t SESAME = 0xFE45;
+  constexpr uint16_t OPEN_SESAME = 0xFE46;
+  val = trimAsciiWhitespace(val);
+  if (iequalsAscii(val, "inherit")) return CSS_EMPHASIS_UNSET;
+  if (const size_t quote = val.find_first_of("\"'"); quote != std::string_view::npos) {
+    if (quote + 1 >= val.size() || val[quote + 1] == val[quote]) return CSS_EMPHASIS_NONE;
+    // Copied, because the decoder may read past the end of a malformed character.
+    char mark[5] = {};
+    val.copy(mark, sizeof(mark) - 1, quote + 1);
+    const auto* cursor = reinterpret_cast<const unsigned char*>(mark);
+    const uint32_t cp = utf8NextCodepoint(&cursor);
+    // Escapes and marks outside the BMP fall back to the usual mark.
+    return cp > ' ' && cp <= 0xFFFF && cp != '\\' && cp != REPLACEMENT_GLYPH ? static_cast<uint16_t>(cp) : SESAME;
+  }
+
+  struct Shape {
+    std::string_view name;
+    uint16_t filled, open;
+  };
+  static constexpr Shape SHAPES[] = {
+      {"sesame", SESAME, OPEN_SESAME},   {"dot", 0x30FB, 0x25CB},      {"circle", 0x25CF, 0x25CB},
+      {"double-circle", 0x25C9, 0x25CE}, {"triangle", 0x25B2, 0x25B3},
+  };
+  const Shape* shape = nullptr;
+  bool open = false;
+  forEachDelimitedToken(val, isAsciiWhitespace, [&](const std::string_view token) {
+    if (iequalsAscii(token, "open")) open = true;
+    if (iequalsAscii(token, "open") || iequalsAscii(token, "filled")) shape = shape ? shape : &SHAPES[0];
+    for (const Shape& candidate : SHAPES) {
+      if (iequalsAscii(token, candidate.name)) shape = &candidate;
+    }
+  });
+  if (!shape) return CSS_EMPHASIS_NONE;  // "none", or a color alone
+  return open ? shape->open : shape->filled;
 }
 
 CssLength CssParser::interpretLength(std::string_view val) {
@@ -986,7 +1034,22 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
 
   value = stripTrailingImportant(value);
 
-  if (iequalsAscii(name, "white-space")) {
+  // Japanese books often use the prefixed names that EPUB 3 readers first supported.
+  std::string_view plainName = name;
+  for (const std::string_view prefix : {std::string_view("-epub-"), std::string_view("-webkit-")}) {
+    if (iequalsAscii(name.substr(0, prefix.size()), prefix)) plainName.remove_prefix(prefix.size());
+  }
+
+  if (iequalsAscii(plainName, "text-emphasis") || iequalsAscii(plainName, "text-emphasis-style")) {
+    style.emphasisMark = interpretEmphasis(value);
+  } else if (iequalsAscii(plainName, "text-combine-upright") || iequalsAscii(plainName, "text-combine") ||
+             iequalsAscii(plainName, "text-combine-horizontal")) {
+    if (iequalsAscii(value, "all") || iequalsAscii(value, "horizontal")) {
+      style.textCombine = CssTextCombine::All;
+    } else if (iequalsAscii(value, "none")) {
+      style.textCombine = CssTextCombine::None;
+    }
+  } else if (iequalsAscii(name, "white-space")) {
     const bool preserve =
         iequalsAscii(value, "pre-wrap") || iequalsAscii(value, "pre") || iequalsAscii(value, "break-spaces");
     if (preserve || iequalsAscii(value, "normal")) {
@@ -1218,7 +1281,7 @@ CssStyle CssParser::parseDeclarations(std::string_view declBlock) {
 
 void CssParser::processRuleBlockWithStyle(std::string_view selectorGroup, const CssStyle& style) {
   // Skip rules that don't define any supported properties to save RAM.
-  if (!style.defined.anySet() && !style.hasTextTransform()) {
+  if (!style.defined.anySet() && !style.hasTextTransform() && !style.hasTextCombine() && !style.hasEmphasisMark()) {
     return;
   }
 
