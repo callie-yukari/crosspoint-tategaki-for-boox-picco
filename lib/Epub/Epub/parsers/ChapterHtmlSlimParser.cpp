@@ -1085,6 +1085,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer(bool wholeWord) {
                             [](const char c) { return c > ' ' && c <= '~'; });
   }
   if (wholeWord) sizeSlot |= ParsedText::WHOLE_WORD_FLAG;
+  currentTextBlock->setVertical(vertical);
   // Ruby takes the place of emphasis marks on the same text.
   if (vertical && effectiveEmphasisMark > CSS_EMPHASIS_NONE && !inRuby) {
     addEmphasizedWord(fontStyle, linkId, sizeSlot);
@@ -2910,7 +2911,12 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
     // We must avoid splitting multi-byte UTF-8 sequences across word boundaries,
     // otherwise the trailing bytes become orphaned continuation bytes that the
     // decoder can't interpret.
-    if (self->partWordBufferIndex >= MAX_WORD_SIZE) {
+    // Vertical text cuts a little early, before a CJK character (lead byte 0xE3 and up), so that a
+    // number is not cut into two that would each be set side by side.
+    constexpr int VERTICAL_CUT_MARGIN = 40;
+    const bool cutBeforeCjk = self->vertical && self->partWordBufferIndex >= MAX_WORD_SIZE - VERTICAL_CUT_MARGIN &&
+                              static_cast<unsigned char>(s[i]) >= 0xE3;
+    if (self->partWordBufferIndex >= MAX_WORD_SIZE || cutBeforeCjk) {
       int safeLen = utf8SafeTruncateBuffer(self->partWordBuffer, self->partWordBufferIndex);
 
       if (safeLen < self->partWordBufferIndex && safeLen > 0) {

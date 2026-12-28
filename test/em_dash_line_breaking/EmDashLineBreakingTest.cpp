@@ -18,12 +18,14 @@ struct Line {
 };
 
 // Fixture metrics (stub renderer): every glyph is 8 px wide and a space is 4 px.
-std::vector<Line> layout(const std::vector<const char*>& words, const bool hyphenation, const uint16_t width) {
+std::vector<Line> layout(const std::vector<const char*>& words, const bool hyphenation, const uint16_t width,
+                         const bool vertical = false) {
   GfxRenderer renderer;
   BlockStyle style;
   style.alignment = CssTextAlign::Justify;
   style.textIndentDefined = true;
   ParsedText text(hyphenation, false, style, 0);
+  text.setVertical(vertical);
   for (const char* word : words) text.addWord(word, EpdFontFamily::REGULAR);
   std::vector<Line> lines;
   text.layoutAndExtractLines(renderer, 0, width, [&](std::unique_ptr<TextBlock> block, auto) {
@@ -246,4 +248,22 @@ TEST(PartialLineLayout, FollowingTextCanAbsorbRubyOverhang) {
       }
     }
   }
+}
+
+TEST(VerticalNumbers, LettersStayWithTheirDigitsWhenAWordMustBeSplit) {
+  Hyphenator::setPreferredLanguage("en");
+  using Lines = std::vector<std::vector<std::string>>;
+  EXPECT_EQ(wordsOf(layout({"COVID-19"}, false, 48, true)), (Lines{{"COVI-"}, {"D-19"}}));
+  // Every break leaves a number here, so the word is split at one of them.
+  EXPECT_EQ(wordsOf(layout({"A1234567"}, false, 48, true)), (Lines{{"A1234-"}, {"567"}}));
+  // "1000h-" does not fit, so the unit is split off.
+  EXPECT_EQ(wordsOf(layout({"1000hPax"}, false, 40, true)), (Lines{{"1000-"}, {"hPax"}}));
+}
+
+TEST(VerticalNumbers, ANumberSplitAcrossLinesTakesNoHyphen) {
+  Hyphenator::setPreferredLanguage("en");
+  using Lines = std::vector<std::vector<std::string>>;
+  EXPECT_EQ(wordsOf(layout({"12345678"}, false, 48, true)), (Lines{{"12345"}, {"678"}}));
+  EXPECT_EQ(wordsOf(layout({"1,234,567"}, false, 56, true)), (Lines{{"1,234,"}, {"567"}}));
+  EXPECT_EQ(wordsOf(layout({"12345678"}, false, 48)), (Lines{{"12345-"}, {"678"}}));
 }

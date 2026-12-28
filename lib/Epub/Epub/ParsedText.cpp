@@ -139,6 +139,31 @@ std::vector<size_t> explicitHyphenBreakByteOffsets(const std::string& text, cons
   return breakOffsets;
 }
 
+// Vertical text: drops the offsets that would leave a number on its own, split from its word
+// (see VerticalText.h).
+std::vector<size_t> keepDigitsInWords(const bool vertical, const std::string& word, std::vector<size_t> offsets) {
+  if (!vertical) return offsets;
+  size_t from = 0;
+  size_t kept = 0;
+  for (size_t i = 0; i < offsets.size(); ++i) {
+    const size_t at = offsets[i];
+    const size_t to = i + 1 < offsets.size() ? offsets[i + 1] : word.size();
+    if (verticalText::splitsNumberFromWord(word.c_str(), from, at, to)) continue;
+    offsets[kept++] = at;
+    from = at;
+  }
+  offsets.resize(kept);
+  return offsets;
+}
+
+// The same for hyphenation: moves such breaks to the end and returns how many come before them.
+size_t putDigitsInWordsFirst(const std::string& word, std::vector<Hyphenator::BreakInfo>& breaks) {
+  const auto others = std::stable_partition(breaks.begin(), breaks.end(), [&](const Hyphenator::BreakInfo& info) {
+    return !verticalText::splitsNumberFromWord(word.c_str(), 0, info.byteOffset, word.size());
+  });
+  return static_cast<size_t>(others - breaks.begin());
+}
+
 int computeJustifyExtra(const int spareSpace, const size_t gapCount) {
   if (gapCount < MIN_JUSTIFY_GAPS || spareSpace <= 0) return 0;
   // Distribute the spare space evenly across gaps. Do NOT bail out to 0 when the
@@ -547,7 +572,8 @@ void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle,
     return;
   }
 
-  if (auto breakOffsets = CjkBreaks::characterBreakByteOffsets(word); !breakOffsets.empty()) {
+  if (auto breakOffsets = keepDigitsInWords(vertical, word, CjkBreaks::characterBreakByteOffsets(word));
+      !breakOffsets.empty()) {
     // CJK-heavy paragraphs can push hundreds of tiny tokens quickly when CSS toggles
     // inline styles. Reserve once up front to avoid repeated vector growth reallocations.
     ensureTokenCapacity(breakOffsets.size() + 1);
@@ -588,7 +614,9 @@ void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle,
   // Already-bold text should stay fully bold; focus splitting would make its suffix regular later.
   // Complex-script words never take a focus split: each half would shape on its own.
   if (!this->focusReadingEnabled || (baseStyle & EpdFontFamily::BOLD) != 0 || scan.complexScript) {
-    if (auto breakOffsets = explicitHyphenBreakByteOffsets(word, effectiveAttachToPrevious); !breakOffsets.empty()) {
+    if (auto breakOffsets =
+            keepDigitsInWords(vertical, word, explicitHyphenBreakByteOffsets(word, effectiveAttachToPrevious));
+        !breakOffsets.empty()) {
       ensureTokenCapacity(breakOffsets.size() + 1);
       bool firstToken = true;
       size_t tokenStart = 0;
@@ -1418,6 +1446,7 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
   auto breakInfos = hangulLineEndBreaks(word);
   const auto hyphenBreaks = Hyphenator::breakOffsets(word, allowFallbackBreaks);
   breakInfos.insert(breakInfos.end(), hyphenBreaks.begin(), hyphenBreaks.end());
+  const size_t preferredBreaks = vertical ? putDigitsInWordsFirst(word, breakInfos) : breakInfos.size();
   if (breakInfos.empty()) {
     return false;
   }
@@ -1428,12 +1457,19 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
 
   // Iterate over each legal breakpoint and retain the widest prefix that still fits.
   for (const auto& info : breakInfos) {
+    // The rest are for a word that must be split and has no preferred break that fits.
+    if (static_cast<size_t>(&info - breakInfos.data()) == preferredBreaks &&
+        (chosenWidth >= 0 || !allowFallbackBreaks)) {
+      break;
+    }
     const size_t offset = info.byteOffset;
     if (offset == 0 || offset >= word.size()) {
       continue;
     }
 
-    const bool needsHyphen = info.requiresInsertedHyphen;
+    // A hyphen in a vertical number would read as a range.
+    const bool needsHyphen =
+        info.requiresInsertedHyphen && !(vertical && verticalText::splitsNumber(word.c_str(), offset));
     const int prefixWidth = measureFocusWordWidth(renderer, wordFontId(wordIndex, fontId), word.substr(0, offset),
                                                   style, focusBoundaryBefore(focusBoundary, offset),
                                                   blockStyle.characterSpacing, wordSpacingPercent, needsHyphen);
@@ -1533,7 +1569,9 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
   // line, while "kilometer" moves to the next line.
   // wordContinues[wordIndex] is intentionally left unchanged — the prefix keeps its original attachment.
   wordContinues.insert(wordContinues.begin() + wordIndex + 1, false);
-  wordNoSpaceBefore.insert(wordNoSpaceBefore.begin() + wordIndex + 1, false);
+  // The parts of a vertical number can end up on one line, where they need no space.
+  wordNoSpaceBefore.insert(wordNoSpaceBefore.begin() + wordIndex + 1,
+                           vertical && verticalText::splitsNumber(word.c_str(), chosenOffset));
 
   // Update cached widths to reflect the new prefix/remainder pairing.
   wordWidths[wordIndex] = static_cast<uint16_t>(chosenWidth);
